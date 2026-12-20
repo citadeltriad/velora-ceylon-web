@@ -3,8 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Velora Ceylon — private access</title>
-<meta name="claude:search" content="A cinematic luxury website for a private highland retreat in Badulla, Sri Lanka. It opens on full-screen photographs of misty Uva tea country, a hill-country railway bridge, a waterfall and a moonlit villa behind a gold serif wordmark and an email field to request access, then scrolls through the story, the residences with an interactive 3D villa to rotate and explore, experiences such as tea, rail, Ayurveda and dining, the town's heritage, and a private enquiry form. Similar to an invitation-only luxury hotel or residence site.">
+<title>Velora Ceylon · A private highland retreat in Badulla, Sri Lanka</title>
+<meta name="description" content="A private estate of a few residences in the tea hills above Badulla, Sri Lanka. Received by introduction: tea at first light, the hill railway to Ella, Ayurveda and the Uva table.">
+<!-- Concept preview: keep it out of search results until the real name, photos and domain are in. Delete this line at launch. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Link previews (WhatsApp, Facebook, LinkedIn, X). Social sites need a full address: change the domain below when the site moves. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Velora Ceylon">
+<meta property="og:title" content="Velora Ceylon · A private highland retreat in Badulla">
+<meta property="og:description" content="A private estate of a few residences in the tea hills of Uva, Sri Lanka. By invitation only.">
+<meta property="og:url" content="https://velora-ceylon-web.citadeltriad.workers.dev/">
+<meta property="og:image" content="https://velora-ceylon-web.citadeltriad.workers.dev/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Velora Ceylon: misty tea hills above Badulla at sunrise">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="img/dawn.webp" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Noto+Serif+Sinhala:wght@400;500&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
@@ -28,7 +46,7 @@ section{position:relative}
 /* ---------- header ---------- */
 header{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:20px;padding:16px clamp(18px,4vw,48px);transition:background .6s,padding .6s,border-color .6s;border-bottom:1px solid transparent}
 header.solid{background:rgba(10,12,16,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:var(--line);padding-block:8px}
-.brand{font:500 18px/1 "Cinzel",serif;letter-spacing:.3em;text-decoration:none;opacity:0;transition:opacity .6s}
+.brand{font:500 18px/1 "Cinzel",serif;letter-spacing:.3em;text-decoration:none;opacity:0;transition:opacity .6s;padding-left:.3em}
 header.solid .brand{opacity:1}
 nav{margin-left:auto;display:flex;gap:clamp(12px,2.4vw,32px)}
 nav a{font:500 12px/1 "Cinzel",serif;letter-spacing:.24em;text-decoration:none;color:var(--soft);padding:16px 0;transition:color .3s}
@@ -152,7 +170,7 @@ body.vlock{overflow:hidden}
 
 /* ---------- falls band ---------- */
 .band{min-height:86vh;display:grid;place-items:center;text-align:center;overflow:hidden;background:#06080b}
-.band .bg{position:absolute;inset:-12% 0;background:url(img/falls.jpg) 55% 50%/cover;will-change:transform}
+.band .bg{position:absolute;inset:-12% 0;background:url(img/falls.webp) 55% 50%/cover;will-change:transform}
 .band::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(6,8,12,.35),rgba(6,8,12,.7))}
 .band .in{position:relative;z-index:2;max-width:820px;padding:80px 20px;display:grid;gap:20px;justify-items:center}
 .band blockquote{margin:0;font:italic 400 clamp(28px,4vw,48px)/1.25 "Cormorant Garamond",serif;text-shadow:0 2px 24px rgba(0,0,0,.6)}
@@ -168,7 +186,7 @@ body.vlock{overflow:hidden}
 
 /* ---------- enquiry ---------- */
 .enq{padding:clamp(90px,12vw,150px) 0;overflow:hidden}
-.enq .bg{position:absolute;inset:0;background:url(img/villa.jpg) 30% 50%/cover}
+.enq .bg{position:absolute;inset:0;background:url(img/villa.webp) 30% 50%/cover}
 .enq::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(8,10,16,.55),rgba(8,10,16,.92) 55%)}
 .enq .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,90px);align-items:center}
 .enq .copy{display:grid;gap:20px}
@@ -184,6 +202,31 @@ body.vlock{overflow:hidden}
 .send{justify-self:start;display:inline-flex;align-items:center;gap:14px;border:1px solid var(--gold);background:none;color:var(--gold-hi);font:500 12px/1 "Cinzel",serif;letter-spacing:.28em;padding:16px 28px;min-height:48px;cursor:pointer;white-space:nowrap;transition:background .4s,color .4s}
 .send:hover{background:var(--gold);color:#1a1408}
 .formnote{font-size:15px;color:var(--soft)}
+.sends{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 14px;align-items:center}
+.send.alt{border-color:var(--line);color:var(--soft)}
+.send.alt:hover{background:none;border-color:var(--gold);color:var(--gold-hi)}
+.send svg{width:16px;height:16px;flex:none}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+/* ---------- phone menu ---------- */
+.menu-btn{display:none;align-items:center;gap:10px;background:none;border:0;color:var(--soft);font:500 12px/1 "Cinzel",serif;letter-spacing:.28em;cursor:pointer;min-height:44px;padding:0 4px}
+.menu-btn:hover,.menu-btn:focus-visible{color:var(--gold-hi)}
+.menu-btn i{display:grid;gap:5px;width:20px}
+.menu-btn i::before,.menu-btn i::after{content:"";height:1px;background:currentColor}
+.menu-btn i::after{width:70%;justify-self:end}
+.sheet{position:fixed;inset:0;z-index:40;display:grid;grid-template-rows:auto 1fr auto;background:radial-gradient(120% 80% at 50% 0%,#151a22,#07090d 70%);padding:calc(env(safe-area-inset-top,0px) + 14px) clamp(18px,6vw,48px) calc(env(safe-area-inset-bottom,0px) + 28px);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+.sheet.open{opacity:1;visibility:visible;transition:opacity .5s}
+.sheet-top{display:flex;align-items:center;justify-content:space-between}
+.sheet-top .brand{opacity:1}
+.sheet-close{min-width:44px;min-height:44px;background:none;border:0;color:var(--gold-hi);font:500 12px/1 "Cinzel",serif;letter-spacing:.28em;cursor:pointer}
+.sheet nav{margin:0;flex-direction:column;justify-content:center;align-items:center;gap:6px;text-align:center}
+.sheet nav a{font:400 clamp(26px,8vw,36px)/1 "Cinzel",serif;letter-spacing:.14em;padding:16px 0;color:var(--ink);opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s,color .3s}
+.sheet.open nav a{opacity:1;transform:none}
+.sheet.open nav a:nth-child(2){transition-delay:.06s}.sheet.open nav a:nth-child(3){transition-delay:.12s}.sheet.open nav a:nth-child(4){transition-delay:.18s}.sheet.open nav a:nth-child(5){transition-delay:.24s}
+.sheet nav a:hover,.sheet nav a:focus-visible{color:var(--gold-hi)}
+.sheet-foot{text-align:center;display:grid;gap:6px}
+.sheet-foot .ayu{margin:0}
+body.menu-open{overflow:hidden}
 
 /* ---------- footer ---------- */
 footer{padding:clamp(60px,8vw,90px) 0 40px;text-align:center;border-top:1px solid var(--line);background:var(--bg)}
@@ -197,6 +240,8 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
 
 @media(max-width:900px){
   nav.top{display:none}
+  .menu-btn{display:inline-flex}
+  .sound{margin-left:auto}
   .res,.her,.enq .wrap{grid-template-columns:minmax(0,1fr)}
   .her .frame{order:-1}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -235,7 +280,20 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
     <a href="#enquire">Enquire</a>
   </nav>
   <button class="sound" id="sound" type="button" aria-pressed="false">SOUND <span class="bars"><i></i><i></i><i></i><i></i><i></i></span></button>
+  <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="sheet">MENU <i aria-hidden="true"></i></button>
 </header>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Menu" inert>
+  <div class="sheet-top"><a class="brand gold" href="#top">VELORA</a><button class="sheet-close" id="sheetClose" type="button">CLOSE</button></div>
+  <nav aria-label="Sections">
+    <a href="#story">Sanctuary</a>
+    <a href="#residences">Residences</a>
+    <a href="#experiences">Experiences</a>
+    <a href="#badulla">Badulla</a>
+    <a href="#enquire">Enquire</a>
+  </nav>
+  <div class="sheet-foot"><em class="ayu gold" lang="si">ආයුබෝවන්</em><span class="cap">BADULLA · UVA · CEYLON</span></div>
+</div>
 
 <section class="hero" id="top">
   <div class="stage" id="stage" aria-hidden="true"></div>
@@ -247,10 +305,10 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
     <div class="rule"></div>
     <div class="lines" id="lines" aria-live="polite"></div>
     <form class="gate" id="gate" novalidate>
-      <label class="sr" for="email">Your private email address</label>
+      <label class="sr" for="email">Your private email address, to request an invitation</label>
       <div class="pill">
         <input id="email" name="email" type="email" autocomplete="email" placeholder="Your private email address" required>
-        <button class="go" type="submit" aria-label="Request access">
+        <button class="go" type="submit" aria-label="Request an invitation">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </button>
       </div>
@@ -281,7 +339,7 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
 
 <section id="residences">
   <div class="wrap res">
-    <div class="frame rv"><img src="img/suite.jpg" alt="A suite with a four-poster bed, jak-wood beams and a wide opening onto misty tea hills" loading="lazy"></div>
+    <div class="frame rv"><img src="img/suite.webp" alt="A suite with a four-poster bed, jak-wood beams and a wide opening onto misty tea hills" loading="lazy"></div>
     <div class="copy rv">
       <div class="cap">THE RESIDENCES</div>
       <h2 class="gold">Rooms that open to the hills</h2>
@@ -298,7 +356,7 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
     <h2 class="gold rv">Step inside before you arrive</h2>
     <p class="rv">Turn the villa, look down into every room and walk the garden to the pool. Drag to rotate, pinch or scroll to zoom, and switch between day and evening.</p>
     <button class="tour-open rv" id="tourOpen" type="button" aria-haspopup="dialog">
-      <img src="img/villa-3d.jpg" alt="The villa at dusk seen from above: lit rooms, a timber deck, a kidney-shaped pool and coconut palms inside a stone garden wall" loading="lazy" width="1280" height="800">
+      <img src="img/villa-3d.webp" alt="The villa at dusk seen from above: lit rooms, a timber deck, a kidney-shaped pool and coconut palms inside a stone garden wall" loading="lazy" width="1280" height="800">
       <span>EXPLORE IN 3D</span>
     </button>
   </div>
@@ -338,7 +396,7 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
         <div><span>Colombo, by road</span><strong>6 hrs</strong></div>
       </div>
     </div>
-    <div class="frame rv"><img src="img/stupa.jpg" alt="A white stupa at dusk with rows of lit clay oil lamps and lotus offerings" loading="lazy"></div>
+    <div class="frame rv"><img src="img/stupa.webp" alt="A white stupa at dusk with rows of lit clay oil lamps and lotus offerings" loading="lazy"></div>
   </div>
 </section>
 
@@ -365,8 +423,12 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
         </select>
       </label>
       <label class="full">YOUR STAY<textarea id="q-msg" name="message" placeholder="Number of guests, occasion, anything we should know"></textarea></label>
-      <button class="send" type="submit">SEND REQUEST <span aria-hidden="true">→</span></button>
-      <p class="formnote full">Preview only: this form does not send anywhere yet.</p>
+      <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+      <div class="sends">
+        <button class="send" type="submit" value="whatsapp"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>SEND ON WHATSAPP</button>
+        <button class="send alt" type="submit" value="email">SEND BY EMAIL <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="formnote full">Your request opens in WhatsApp or your email app, ready to send to our reservations team. Nothing is sent until you press send there.</p>
     </form>
   </div>
 </section>
@@ -423,28 +485,34 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
 <script>
 {
 const scenes = [
-  { img: "img/dawn.jpg", name: "Sunrise over Uva", pos: "50% 55%", line: "Above the clouds of Uva, the day begins slowly.", sub: "THE HIGHLANDS OF BADULLA" },
-  { img: "img/tea.jpg", name: "Tea country", pos: "40% 60%", line: "Where the finest Uva tea is still picked by hand.", sub: "THE ESTATE" },
-  { img: "img/bridge.jpg", name: "The hill railway", pos: "55% 55%", line: "Arrive the old way, through the hills by train.", sub: "THE JOURNEY" },
-  { img: "img/falls.jpg", name: "Forest waterfall", pos: "60% 45%", line: "Ancient waters, falling through the forest.", sub: "THE WILD" },
-  { img: "img/villa.jpg", name: "Moonlit residence", pos: "45% 50%", line: "Beyond seven stars. A sanctuary kept for very few.", sub: "THE RESIDENCES" }
+  { img: "img/dawn.webp", name: "Sunrise over Uva", pos: "50% 55%", line: "Above the clouds of Uva, the day begins slowly.", sub: "THE HIGHLANDS OF BADULLA" },
+  { img: "img/tea.webp", name: "Tea country", pos: "40% 60%", line: "Where the finest Uva tea is still picked by hand.", sub: "THE ESTATE" },
+  { img: "img/bridge.webp", name: "The hill railway", pos: "55% 55%", line: "Arrive the old way, through the hills by train.", sub: "THE JOURNEY" },
+  { img: "img/falls.webp", name: "Forest waterfall", pos: "60% 45%", line: "Ancient waters, falling through the forest.", sub: "THE WILD" },
+  { img: "img/villa.webp", name: "Moonlit residence", pos: "45% 50%", line: "Beyond seven stars. A sanctuary kept for very few.", sub: "THE RESIDENCES" }
 ];
 const experiences = [
-  { img: "img/tea.jpg", pos: "35% 50%", t: "Tea at first light", d: "Walk the estate with the pluckers at dawn, then taste the season's flush with our tea maker." },
-  { img: "img/bridge.jpg", pos: "62% 50%", t: "The hill railway", d: "A reserved carriage through the mountains to Ella, over the Nine Arch Bridge." },
-  { img: "img/spa.jpg", pos: "50% 50%", t: "Ayurveda pavilion", d: "Treatments with warm herbal oils, guided by a resident Ayurvedic physician." },
-  { img: "img/dining.jpg", pos: "50% 60%", t: "The Uva table", d: "Rice and curry from clay pots, with produce from the estate garden and the Badulla market." }
+  { img: "img/tea.webp", pos: "35% 50%", t: "Tea at first light", d: "Walk the estate with the pluckers at dawn, then taste the season's flush with our tea maker." },
+  { img: "img/bridge.webp", pos: "62% 50%", t: "The hill railway", d: "A reserved carriage through the mountains to Ella, over the Nine Arch Bridge." },
+  { img: "img/spa.webp", pos: "50% 50%", t: "Ayurveda pavilion", d: "Treatments with warm herbal oils, guided by a resident Ayurvedic physician." },
+  { img: "img/dining.webp", pos: "50% 60%", t: "The Uva table", d: "Rice and curry from clay pots, with produce from the estate garden and the Badulla market." }
 ];
 
 const $ = id => document.getElementById(id);
 
 /* hero scenes */
 const stage = $("stage");
-stage.innerHTML = scenes.map(s => `<div class="scene"><div class="photo" style="background-image:url('${s.img}');background-position:${s.pos}"></div></div>`).join("") +
+stage.innerHTML = scenes.map(s => `<div class="scene"><div class="photo" style="background-position:${s.pos}"></div></div>`).join("") +
   `<svg class="mistlayer" viewBox="0 0 1600 900" preserveAspectRatio="none"><defs><filter id="mb" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="40"/></filter></defs>
    <g class="mist"><ellipse cx="500" cy="760" rx="900" ry="70" fill="#f4efe6" opacity=".16" filter="url(#mb)"/></g>
    <g class="mist b"><ellipse cx="1200" cy="820" rx="800" ry="60" fill="#f4efe6" opacity=".12" filter="url(#mb)"/></g></svg><div class="veil"></div>`;
-scenes.forEach(s => { const i = new Image(); i.src = s.img; });
+/* photos load one at a time: the first at once, each next one while the current scene plays */
+const loaded = new Set();
+function load(i) {
+  if (loaded.has(i)) return;
+  loaded.add(i);
+  stage.children[i].firstChild.style.backgroundImage = `url('${scenes[i].img}')`;
+}
 $("lines").innerHTML = scenes.map(s => `<div class="line"><div><p>${s.line}</p><small>${s.sub}</small></div></div>`).join("");
 $("dots").innerHTML = scenes.map(s => `<button type="button" aria-label="Show ${s.name}"></button>`).join("");
 $("cards").innerHTML = experiences.map(e => `<article class="card rv"><img src="${e.img}" alt="" loading="lazy" style="object-position:${e.pos}"><div><h3 class="gold">${e.t}</h3><p>${e.d}</p></div></article>`).join("");
@@ -454,6 +522,7 @@ let cur = -1, timer;
 function show(i) {
   if (i === cur) return;
   cur = i;
+  load(i); setTimeout(() => load((i + 1) % scenes.length), 1500);
   sceneEls.forEach((el, k) => {
     el.classList.toggle("on", k === i);
     if (k === i) { const p = el.firstChild; p.style.animation = "none"; p.offsetWidth; p.style.animation = ""; }
@@ -500,55 +569,193 @@ function say(msg, sub) {
 }
 const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
+/* Where requests go. Placeholder contacts (Citadel IT Solutions): change both before launch. */
+const CONTACT = { whatsapp: "94762441238", email: "hello@citadeltriad.com" };
+
+/* the invitation box sends guests to the enquiry form with their email filled in */
 $("gate").addEventListener("submit", e => {
   e.preventDefault();
   const f = $("email");
   if (!okEmail(f.value)) { say("Please enter a valid private email address."); f.focus(); return; }
-  say("Thank you. Your request will be considered personally.", "Preview only: requests are not sent anywhere yet.");
+  $("q-email").value = f.value.trim();
   e.target.reset();
-});
-$("enqform").addEventListener("submit", e => {
-  e.preventDefault();
-  if (!$("q-name").value.trim()) { say("Please tell us your name."); $("q-name").focus(); return; }
-  if (!okEmail($("q-email").value)) { say("Please enter a valid email address."); $("q-email").focus(); return; }
-  say("Thank you. A member of the family will be in touch.", "Preview only: this form does not send anywhere yet.");
-  e.target.reset();
+  $("enquire").scrollIntoView({ behavior: still ? "auto" : "smooth" });
+  setTimeout(() => $("q-name").focus({ preventScroll: true }), still ? 0 : 900);
+  say("Thank you. A few words about your stay, and we will be in touch.");
 });
 
-/* ambient sound, synthesised so nothing has to load */
+/* the enquiry form opens WhatsApp or the guest's email app with the request written out */
+$("enqform").addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.target, via = (e.submitter && e.submitter.value) || "whatsapp";
+  if (form.website.value) return;
+  const name = $("q-name").value.trim(), email = $("q-email").value.trim();
+  if (!name) { say("Please tell us your name."); $("q-name").focus(); return; }
+  if (!okEmail(email)) { say("Please enter a valid email address."); $("q-email").focus(); return; }
+  const country = $("q-country").value.trim(), msg = $("q-msg").value.trim();
+  const body = [
+    "Request for an introduction to Velora Ceylon",
+    "",
+    "Name: " + name,
+    "Email: " + email,
+    country ? "Travelling from: " + country : null,
+    "Season: " + $("q-season").value,
+    msg ? "\nAbout the stay:\n" + msg : null
+  ].filter(l => l !== null).join("\n");
+  const url = via === "email"
+    ? `mailto:${CONTACT.email}?subject=${encodeURIComponent("Velora Ceylon: request from " + name)}&body=${encodeURIComponent(body)}`
+    : `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(body)}`;
+  if (via === "email") location.href = url; else window.open(url, "_blank", "noopener");
+  say(via === "email" ? "Your email app is opening with your request." : "WhatsApp is opening with your request.",
+      "Press send there, and a member of the family will reply personally.");
+});
+
+/* phone menu */
+{
+  const sheet = $("sheet"), mb = $("menuBtn"), sc = $("sheetClose");
+  const setOpen = on => {
+    sheet.classList.toggle("open", on); sheet.inert = !on;
+    document.body.classList.toggle("menu-open", on);
+    mb.setAttribute("aria-expanded", on);
+    (on ? sc : mb).focus({ preventScroll: true });
+  };
+  mb.addEventListener("click", () => setOpen(true));
+  sc.addEventListener("click", () => setOpen(false));
+  sheet.addEventListener("click", e => { if (e.target.closest("a")) setOpen(false); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && sheet.classList.contains("open")) setOpen(false); });
+  matchMedia("(min-width:901px)").addEventListener("change", e => { if (e.matches && sheet.classList.contains("open")) setOpen(false); });
+}
+
+/* warm up the 3D villa so it opens fast. When the guest scrolls near it, fetch its script and models quietly;
+   the textures follow on desktops, or as soon as the guest points at or touches the button. Skipped on data saver and 2G. */
+{
+  const c = navigator.connection || {};
+  const ok = !c.saveData && !/(^|-)2g$/.test(c.effectiveType || "");
+  const models = ["fern_02","anthurium_botany_01","calathea_orbifolia_01","pachira_aquatica_01","potted_plant_02","rock_07","rock_09","modern_arm_chair_01","modern_coffee_table_01","side_table_01","mid_century_lounge_chair","throw_pillows_01","brass_diya_lantern","planter_pot_clay","ceramic_vase_01","wicker_basket_01","outdoor_table_chair_set_01"];
+  const tex = "asphalt_02_arm asphalt_02_diff asphalt_02_nor brown_planks_05_arm brown_planks_05_diff brown_planks_05_nor concrete_floor_01_arm concrete_floor_01_diff concrete_floor_01_nor concrete_pavers_arm concrete_pavers_diff concrete_pavers_nor leafy_grass_arm leafy_grass_diff leafy_grass_nor long_white_tiles_arm long_white_tiles_diff long_white_tiles_nor palm_tree_bark_arm palm_tree_bark_diff palm_tree_bark_nor patio_tiles_arm patio_tiles_diff patio_tiles_nor rough_linen_arm rough_linen_nor rustic_stone_wall_arm rustic_stone_wall_diff rustic_stone_wall_nor sky_day sky_dusk sparse_grass_arm sparse_grass_diff sparse_grass_nor square_tiles_arm square_tiles_diff square_tiles_nor stacked_stone_wall_arm stacked_stone_wall_diff stacked_stone_wall_nor terrazzo_tiles_arm terrazzo_tiles_diff terrazzo_tiles_nor waternormals white_sandstone_blocks_02_arm white_sandstone_blocks_02_diff white_sandstone_blocks_02_nor wood_chips_arm wood_chips_diff wood_chips_nor wood_floor_arm wood_floor_deck_arm wood_floor_deck_diff wood_floor_deck_nor wood_floor_diff wood_floor_nor".split(" ");
+  const got = new Set();
+  const get = list => list.forEach(f => { if (got.has(f)) return; got.add(f); fetch("villa-3d/" + f, { priority: "low" }).catch(() => {}); });
+  const core = () => get(["villa.bundle.js", ...models.map(m => `assets/models/${m}.glb`)]);
+  const all = () => { core(); get(tex.map(t => `assets/tex/${t}.webp`)); };
+  const btn = $("tourOpen");
+  ["pointerenter", "touchstart", "focus"].forEach(t => btn.addEventListener(t, all, { once: true, passive: true }));
+  if (ok) {
+    const desk = matchMedia("(pointer: fine)").matches;
+    const wo = new IntersectionObserver(([e]) => { if (e.isIntersecting) { wo.disconnect(); (window.requestIdleCallback || setTimeout)(desk ? all : core); } }, { rootMargin: "600px 0px" });
+    wo.observe(btn);
+  }
+}
+
+/* ambient music: a slow, melancholic piano-and-strings loop in A minor, written in code so no audio file has to load.
+   Browsers only allow sound after a tap or key press, so it fades in on the guest's first one; SOUND pauses and resumes it. */
 const btn = $("sound");
-let ctx, master;
+const PREF = "velora-sound";
+let ctx, master, playing = false, sched, nextAt = 0, step = 0;
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+/* Am(add9) - Fmaj7 - Dm9 - Esus4/E, eight seconds each (MIDI notes) */
+const chords = [
+  { bass: 45, pad: [57, 60, 64, 71], tune: [76, 72, 71, 69, 64] },
+  { bass: 41, pad: [53, 57, 60, 64], tune: [72, 69, 67, 64, 65] },
+  { bass: 38, pad: [53, 57, 60, 64], tune: [74, 72, 69, 65, 64] },
+  { bass: 40, pad: [52, 56, 59, 62], tune: [71, 68, 64, 69, 71] }
+];
+const BAR = 8;
+function impulse(sec) {
+  const n = ctx.sampleRate * sec, buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+  return buf;
+}
+let verb, dry;
 function startAudio() {
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-  [110, 164.81, 220.5, 329.6].forEach((f, k) => {
-    const o = ctx.createOscillator(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-    o.type = k % 2 ? "triangle" : "sine"; o.frequency.value = f;
-    g.gain.value = .05 / (k + 1);
-    lfo.frequency.value = .05 + k * .03; lg.gain.value = .02 / (k + 1);
-    lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(master); o.start(); lfo.start();
-  });
-  const len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  master = ctx.createGain(); master.gain.value = 0;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3;
+  master.connect(comp); comp.connect(ctx.destination);
+  verb = ctx.createConvolver(); verb.buffer = impulse(5.5);
+  const wet = ctx.createGain(); wet.gain.value = .55; verb.connect(wet); wet.connect(master);
+  dry = ctx.createGain(); dry.gain.value = .5; dry.connect(master);
+  /* faint highland wind under everything */
+  const len = ctx.sampleRate * 4, nb = ctx.createBuffer(1, len, ctx.sampleRate), d = nb.getChannelData(0);
   for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1;
-  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 500; bp.Q.value = .6;
-  const wg = ctx.createGain(); wg.gain.value = .035;
-  const wl = ctx.createOscillator(), wlg = ctx.createGain(); wl.frequency.value = .07; wlg.gain.value = 260;
-  wl.connect(wlg); wlg.connect(bp.frequency);
-  src.connect(bp); bp.connect(wg); wg.connect(master); src.start(); wl.start();
+  const src = ctx.createBufferSource(); src.buffer = nb; src.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
+  const wg = ctx.createGain(); wg.gain.value = .018;
+  const wl = ctx.createOscillator(), wlg = ctx.createGain(); wl.frequency.value = .05; wlg.gain.value = 180;
+  wl.connect(wlg); wlg.connect(lp.frequency); src.connect(lp); lp.connect(wg); wg.connect(verb); wg.connect(dry); src.start(); wl.start();
 }
+/* soft string pad: detuned voices through a slowly opening filter */
+function pad(m, t, dur, vol) {
+  const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = .4;
+  f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(1100, t + dur * .5); f.frequency.linearRampToValueAtTime(500, t + dur + 3);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 3); g.gain.setValueAtTime(vol, t + dur - .5); g.gain.linearRampToValueAtTime(0, t + dur + 3.5);
+  [-6, 5].forEach(c => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz(m); o.detune.value = c; o.connect(f); o.start(t); o.stop(t + dur + 4); });
+  f.connect(g); g.connect(verb); g.connect(dry);
+}
+/* felt-piano note: a quick strike and a long, darkening decay */
+function piano(m, t, vol) {
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(vol * .35, t + .6); g.gain.exponentialRampToValueAtTime(.0001, t + 5);
+  const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(700, t + 3);
+  [[1, 1], [2, .28], [3, .08]].forEach(([h, a]) => { const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "sine"; o.frequency.value = hz(m) * h; o.detune.value = h > 1 ? 3 : 0; og.gain.value = a; o.connect(og); og.connect(f); o.start(t); o.stop(t + 5.2); });
+  f.connect(g); g.connect(verb); g.connect(dry);
+}
+function bass(m, t, dur) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = hz(m);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + 2); g.gain.linearRampToValueAtTime(0, t + dur + 2);
+  o.connect(g); g.connect(dry); g.connect(verb); o.start(t); o.stop(t + dur + 2.2);
+}
+/* each bar: pad and bass hold the chord; the piano plays a few falling notes, never quite the same twice */
+function bar(i, t) {
+  const c = chords[i % chords.length], round = Math.floor(i / chords.length);
+  c.pad.forEach(m => pad(m, t, BAR, .022));
+  bass(c.bass, t, BAR);
+  const times = [.4, 2.1, 3.3, 5.0, 6.4];
+  c.tune.forEach((m, k) => {
+    if (round % 2 && k === 2) return;
+    if (round % 3 === 2 && k === 4) return;
+    piano(m, t + times[k] + Math.random() * .12, k === 0 ? .075 : .055);
+  });
+  if (round % 2) piano(c.bass + 24, t + 6.9, .04);
+}
+function tick() {
+  while (nextAt < ctx.currentTime + 2.5) { bar(step++, nextAt); nextAt += BAR; }
+}
+async function play() {
+  if (!ctx) startAudio();
+  await ctx.resume();
+  if (!sched) { nextAt = ctx.currentTime + .15; tick(); sched = setInterval(tick, 500); }
+  master.gain.cancelScheduledValues(ctx.currentTime);
+  master.gain.setTargetAtTime(.85, ctx.currentTime, 1.6);
+  playing = true; btn.setAttribute("aria-pressed", "true"); btn.classList.add("on"); btn.setAttribute("aria-label", "Pause music");
+}
+function pause() {
+  playing = false; btn.setAttribute("aria-pressed", "false"); btn.classList.remove("on"); btn.setAttribute("aria-label", "Play music");
+  if (!ctx) return;
+  master.gain.cancelScheduledValues(ctx.currentTime);
+  master.gain.setTargetAtTime(0, ctx.currentTime, .35);
+  setTimeout(() => { if (!playing) { clearInterval(sched); sched = null; ctx.suspend(); } }, 1600);
+}
+const remember = v => { try { localStorage.setItem(PREF, v); } catch (x) {} };
+btn.setAttribute("aria-label", "Play music");
 btn.addEventListener("click", async () => {
   try {
-    if (!ctx) startAudio();
-    const on = btn.getAttribute("aria-pressed") !== "true";
-    if (on) await ctx.resume();
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setTargetAtTime(on ? .9 : 0, ctx.currentTime, on ? 1.2 : .4);
-    btn.setAttribute("aria-pressed", on); btn.classList.toggle("on", on);
+    if (playing) { pause(); remember("off"); }
+    else { await play(); remember("on"); }
   } catch (err) { say("Sound isn't available in this browser."); }
+});
+/* start on the first tap or key press, unless the guest paused it before */
+const firstGesture = e => {
+  ["pointerdown", "keydown"].forEach(t => removeEventListener(t, firstGesture, true));
+  if (e.target.closest && e.target.closest("#sound")) return;
+  let pref = null; try { pref = localStorage.getItem(PREF); } catch (x) {}
+  if (pref !== "off") play().catch(() => {});
+};
+["pointerdown", "keydown"].forEach(t => addEventListener(t, firstGesture, true));
+/* hush while the tab is hidden */
+document.addEventListener("visibilitychange", () => {
+  if (!ctx || !playing) return;
+  if (document.hidden) ctx.suspend(); else ctx.resume();
 });
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

@@ -1,0 +1,10 @@
+// Velora Ceylon concept site, served as static assets by a Cloudflare Worker.
+// Cloudflare dashboard: Workers & Pages > velora-ceylon-web, path "/" (repo root), deploy command "npx wrangler deploy".
+{
+  "name": "velora-ceylon-web",
+  "compatibility_date": "2025-11-01",
+  "assets": {
+    "directory": ".",
+    "html_handling": "auto-trailing-slash"
+  }
+}

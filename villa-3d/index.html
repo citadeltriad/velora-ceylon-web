@@ -5,7 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tropical courtyard villa · 3D</title>
 <meta name="description" content="Interactive 3D model of a walled tropical villa: private bedroom and bathroom, separate living and kitchen, timber decks, kidney-shaped pool with a rock waterfall, carport and gardens.">
-<meta name="claude:search" content="An interactive, realistic 3D model of a small walled tropical villa shown as a roofless cut-away: private bedroom, private bathroom, separate living and kitchen area, timber deck, kidney-shaped pool with a rock waterfall, pergola carport, coconut palms, bamboo and ferns, set in green hills under a real sky. Drag to orbit, zoom and pan, jump between overview, plan, street and poolside views, switch between day and evening lighting, and toggle the room labels. Like an architectural visualisation or a 3D property tour.">
+<!-- Start the script and the 3D models at once: the first frame waits for every model, so they go ahead of the textures. -->
+<link rel="modulepreload" href="./villa.bundle.js">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/fern_02.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/anthurium_botany_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/calathea_orbifolia_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/pachira_aquatica_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/potted_plant_02.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/rock_07.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/rock_09.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/modern_arm_chair_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/modern_coffee_table_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/side_table_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/mid_century_lounge_chair.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/throw_pillows_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/brass_diya_lantern.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/planter_pot_clay.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/ceramic_vase_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/wicker_basket_01.glb">
+<link rel="preload" as="fetch" crossorigin href="./assets/models/outdoor_table_chair_set_01.glb">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Cormorant+Garamond:ital,wght@1,400&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1b1813;--mute:#5b5449;--chip:rgba(255,255,255,.86);--line:rgba(27,24,19,.14);--accent:#7a4a26;--on-accent:#fff}
 *{box-sizing:border-box;min-width:0}
@@ -38,6 +58,23 @@ body.failed .track{display:none}
 body.no-ui .bar,body.no-ui .credit,body.no-title .hud{display:none}
 @media (max-width:820px){.bar{row-gap:4px}.grp+.grp{border-left:0}}
 @media (max-width:640px){button{padding:0 9px;font-size:13px;min-height:38px}.hud p{display:none}.credit{display:none}.tag{font-size:10.5px;padding:4px 6px}}
+
+/* Velora theme: match the main site (dark glass, gold, Cinzel) */
+:root{--ink:#f3ece0;--chip:rgba(10,12,16,.74);--line:rgba(217,180,106,.32);--accent:#d9b46a;--on-accent:#1a1408}
+body{background:#06080b}
+.bar{border-radius:0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.grp+.grp{border-left-color:var(--line)}
+button{font:500 11.5px/1 "Cinzel",serif;letter-spacing:.16em;text-transform:uppercase;border-radius:0;color:rgba(243,236,224,.82)}
+button:hover{background:rgba(217,180,106,.14);color:#f4dfa8}
+button.on,button[aria-pressed=true]{background:linear-gradient(180deg,#f4dfa8,#d9b46a 60%,#a87b35);color:#1a1408}
+.loader{background:radial-gradient(120% 90% at 50% 30%,#141820,#06080b)}
+.loader div{color:#f3ece0}
+.loader p{font:italic 400 20px/1.4 "Cormorant Garamond",Garamond,serif}
+.track{height:1px;border-radius:0;background:rgba(217,180,106,.22)}
+#loadbar{background:linear-gradient(90deg,#a87b35,#f4dfa8)}
+#retry{border:1px solid var(--accent);background:none;color:#f4dfa8}
+.tag{font:500 10.5px/1.2 "Cinzel",serif;letter-spacing:.14em;color:#f4dfa8;background:rgba(10,12,16,.8);border:1px solid rgba(217,180,106,.45);border-radius:0;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+@media (max-width:640px){button{padding:0 8px;font-size:10.5px;letter-spacing:.1em}.tag{font-size:9.5px}}
 </style>
 </head>
 <body>
