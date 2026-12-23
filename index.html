@@ -222,17 +222,88 @@ body.vlock{overflow:hidden}
 .sheet nav{margin:0;flex-direction:column;justify-content:center;align-items:center;gap:6px;text-align:center}
 .sheet nav a{font:400 clamp(26px,8vw,36px)/1 "Cinzel",serif;letter-spacing:.14em;padding:16px 0;color:var(--ink);opacity:0;transform:translateY(10px);transition:opacity .6s,transform .6s,color .3s}
 .sheet.open nav a{opacity:1;transform:none}
-.sheet.open nav a:nth-child(2){transition-delay:.06s}.sheet.open nav a:nth-child(3){transition-delay:.12s}.sheet.open nav a:nth-child(4){transition-delay:.18s}.sheet.open nav a:nth-child(5){transition-delay:.24s}
+.sheet.open nav a:nth-child(2){transition-delay:.06s}.sheet.open nav a:nth-child(3){transition-delay:.12s}.sheet.open nav a:nth-child(4){transition-delay:.18s}.sheet.open nav a:nth-child(5){transition-delay:.24s}.sheet.open nav a:nth-child(6){transition-delay:.3s}
 .sheet nav a:hover,.sheet nav a:focus-visible{color:var(--gold-hi)}
 .sheet-foot{text-align:center;display:grid;gap:6px}
 .sheet-foot .ayu{margin:0}
 body.menu-open{overflow:hidden}
 
 /* ---------- footer ---------- */
-footer{padding:clamp(60px,8vw,90px) 0 40px;text-align:center;border-top:1px solid var(--line);background:var(--bg)}
-footer .wm{font:500 clamp(28px,3.4vw,40px)/1 "Cinzel",serif;letter-spacing:.24em;padding-left:.24em}
-footer nav{justify-content:center;margin:26px 0 0;flex-wrap:wrap}
-footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224,.55)}
+
+/* residence showcase */
+.res:has(.rshow){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.rshow{position:relative;aspect-ratio:5/4.6;overflow:hidden;background:#06080b}
+.rimgs img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity 1.1s ease,transform 6s ease}
+.rimgs img.on{opacity:1;transform:none}
+.rshow::after{content:"";position:absolute;inset:14px;border:1px solid rgba(244,223,168,.35);pointer-events:none}
+.rcount{position:absolute;left:28px;bottom:24px;z-index:2;font:500 12px/1 "Cinzel",serif;letter-spacing:.3em;color:var(--gold-hi);text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.rtabs{display:flex;border-bottom:1px solid var(--line);margin-top:8px}
+.rtabs button{flex:1;background:none;border:0;border-bottom:1px solid transparent;margin-bottom:-1px;padding:16px 4px;min-height:48px;color:var(--soft);font:500 12px/1.2 "Cinzel",serif;letter-spacing:.18em;cursor:pointer;transition:color .3s,border-color .3s}
+.rtabs button:hover{color:var(--gold-hi)}
+.rtabs button[aria-selected=true]{color:var(--gold-hi);border-color:var(--gold)}
+.rdetail{display:grid;gap:16px;animation:fadeup .7s ease}
+@keyframes fadeup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.rdetail p{color:var(--ink)}
+.specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.specs div{padding:14px 10px;border-left:1px solid var(--line);text-align:center}
+.specs div:first-child{border-left:0}
+.specs strong{display:block;font:400 26px/1 "Cinzel",serif;color:var(--gold-hi);margin-bottom:6px}
+.specs span{font-size:15px;color:var(--soft)}
+.ask{justify-self:start;background:none;border:0;padding:8px 0;min-height:44px;color:var(--gold-hi);font:500 12px/1 "Cinzel",serif;letter-spacing:.26em;cursor:pointer;border-bottom:1px solid var(--gold)}
+.ask:hover{color:var(--ink)}
+
+/* seasons */
+.when{padding:clamp(80px,10vw,130px) 0;background:var(--bg2)}
+.year{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.mo{display:grid;gap:10px;justify-items:center;padding:18px 0 14px;border-top:2px solid var(--c);background:linear-gradient(to bottom,color-mix(in srgb,var(--c) 22%,transparent),transparent 80%)}
+.mo b{font:500 12px/1 "Cinzel",serif;letter-spacing:.16em}
+.mo i{display:block;width:6px;border-radius:3px;background:var(--c);height:var(--h)}
+.mo.best b{color:var(--gold-hi)}
+.legend{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:center;margin-top:26px;font-size:17px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:10px}
+.legend span::before{content:"";width:18px;height:2px;background:var(--c)}
+.fine{text-align:center;margin-top:14px;font-size:15px;color:rgba(243,236,224,.55)}
+
+/* gallery */
+.gal{padding:clamp(80px,10vw,130px) 0 clamp(60px,8vw,100px)}
+.strip{display:flex;align-items:flex-start;gap:clamp(12px,1.6vw,20px);overflow-x:auto;scroll-snap-type:x mandatory;padding:0 max(clamp(18px,4vw,48px),calc((100vw - 1240px)/2 + 48px));scrollbar-width:none;scroll-padding-inline:max(clamp(18px,4vw,48px),calc((100vw - 1240px)/2 + 48px))}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:none;height:clamp(340px,34vw,460px);aspect-ratio:3/4;scroll-snap-align:start;position:relative;padding:0;border:0;background:#06080b;cursor:zoom-in;overflow:hidden;color:var(--ink);text-align:left}
+.strip button.wide{aspect-ratio:4/3}
+.strip img{width:100%;height:100%;object-fit:cover;transition:transform 2s ease}
+.strip button:hover img{transform:scale(1.05)}
+.strip button::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(6,8,12,.8),transparent 40%)}
+.strip span{position:absolute;left:20px;right:20px;bottom:18px;z-index:1;font:italic 400 19px/1.3 "Cormorant Garamond",serif}
+.gnav{display:flex;align-items:center;gap:18px;margin-top:26px}
+.gbtn{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--gold-hi);font-size:18px;cursor:pointer;transition:border-color .3s,background .3s}
+.gbtn:hover{border-color:var(--gold);background:rgba(217,180,106,.08)}
+.gbar{flex:1;height:1px;background:rgba(243,236,224,.18);position:relative}
+.gbar i{position:absolute;left:0;top:-.5px;height:2px;background:var(--gold);width:20%;transition:left .2s}
+
+/* lightbox */
+.lb{position:fixed;inset:0;z-index:60;background:rgba(5,6,9,.96);display:grid;place-items:center;padding:60px clamp(12px,6vw,90px)}
+.lb[hidden]{display:none}
+.lb figure{margin:0;display:grid;gap:14px;justify-items:center;max-height:100%}
+.lb img{max-width:100%;max-height:calc(100vh - 150px);max-height:calc(100svh - 150px);object-fit:contain;animation:fadeup .5s ease}
+.lb figcaption{font:italic 400 20px/1.3 "Cormorant Garamond",serif;color:var(--soft);text-align:center}
+.lbx{position:absolute;top:14px;right:clamp(12px,4vw,40px);min-height:44px;background:none;border:0;color:var(--gold-hi);font:500 12px/1 "Cinzel",serif;letter-spacing:.28em;cursor:pointer}
+.lbp,.lbn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:rgba(10,12,16,.6);color:var(--gold-hi);font-size:18px;cursor:pointer}
+.lbp{left:clamp(8px,2vw,28px)}.lbn{right:clamp(8px,2vw,28px)}
+body.lblock{overflow:hidden}
+
+/* footer */
+footer{padding:clamp(60px,8vw,90px) 0 32px;border-top:1px solid var(--line);background:var(--bg);text-align:left}
+.fgrid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px)}
+.fgrid>div{display:grid;gap:10px;align-content:start}
+.fgrid a,.fgrid span{color:var(--soft);text-decoration:none;font-size:18px;line-height:1.35}
+.fgrid a{justify-self:start;padding:3px 0;transition:color .3s}
+.fgrid a:hover{color:var(--gold-hi)}
+.fgrid .cap{margin-bottom:6px}
+.fbrand .wm{font:500 clamp(28px,3.4vw,40px)/1 "Cinzel",serif;letter-spacing:.24em}
+.fbrand .ayu{margin:6px 0 0}
+.fbase{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px 30px;margin-top:clamp(44px,6vw,70px);padding-top:24px;border-top:1px solid var(--line)}
+.fbase small{font-size:14px;color:rgba(243,236,224,.55);max-width:640px}
+.totop{font:500 11px/1 "Cinzel",serif;letter-spacing:.3em;color:var(--gold);text-decoration:none;padding:14px 0}
 
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:30;padding:14px 26px;border-radius:14px;background:rgba(14,14,18,.92);border:1px solid rgba(217,180,106,.35);font-size:18px;transition:opacity .5s,transform .5s;width:max-content;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -249,6 +320,11 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
   .facts div:nth-child(3){border-left:0}
   .facts div:nth-child(n+3){border-top:1px solid var(--line)}
   .frame{aspect-ratio:4/4.4}
+  .rshow{aspect-ratio:4/3.2}
+  .res:has(.rshow){grid-template-columns:minmax(0,1fr)}
+  .year{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:14px}
+  .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fbrand{grid-column:1/-1}
 }
 @media(max-width:600px){
   .tour-open{aspect-ratio:4/5}.tour-open img{object-position:42% 50%}.tour-open span{padding:14px 18px;letter-spacing:.18em}
@@ -260,6 +336,10 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
   .card{aspect-ratio:4/4.2}
   .form{grid-template-columns:minmax(0,1fr)}
   .list li{grid-template-columns:minmax(0,1fr);gap:6px}
+  .rtabs button{letter-spacing:.1em;font-size:11px}
+  .specs strong{font-size:22px}
+  .lbp,.lbn{top:auto;bottom:16px;transform:none}
+  .gnav .gbtn{width:44px;height:44px}
 }
 @media(max-height:600px){.note span,.dots{display:none}}
 @media(prefers-reduced-motion:reduce){
@@ -277,6 +357,7 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
     <a href="#residences">Residences</a>
     <a href="#experiences">Experiences</a>
     <a href="#badulla">Badulla</a>
+    <a href="#gallery">Gallery</a>
     <a href="#enquire">Enquire</a>
   </nav>
   <button class="sound" id="sound" type="button" aria-pressed="false">SOUND <span class="bars"><i></i><i></i><i></i><i></i><i></i></span></button>
@@ -290,6 +371,7 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
     <a href="#residences">Residences</a>
     <a href="#experiences">Experiences</a>
     <a href="#badulla">Badulla</a>
+    <a href="#gallery">Gallery</a>
     <a href="#enquire">Enquire</a>
   </nav>
   <div class="sheet-foot"><em class="ayu gold" lang="si">ආයුබෝවන්</em><span class="cap">BADULLA · UVA · CEYLON</span></div>
@@ -339,16 +421,16 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
 
 <section id="residences">
   <div class="wrap res">
-    <div class="frame rv"><img src="img/suite.webp" alt="A suite with a four-poster bed, jak-wood beams and a wide opening onto misty tea hills" loading="lazy"></div>
+    <div class="rshow rv">
+      <div class="rimgs" id="rimgs" aria-live="polite"></div>
+      <div class="rcount" id="rcount" aria-hidden="true"></div>
+    </div>
     <div class="copy rv">
       <div class="cap">THE RESIDENCES</div>
       <h2 class="gold">Rooms that open to the hills</h2>
       <p>Each residence is a pavilion of polished cement, jak wood and handloom cotton, made by craftsmen from across the island. Walls give way to the view. Mornings begin with mist in the valley and a pot of estate tea.</p>
-      <ul class="list">
-        <li><b>PAVILION</b><span>One bedroom, a heated plunge pool and a veranda over the valley</span></li>
-        <li><b>HILL HOUSE</b><span>Two bedrooms, a private garden and an open-air bath</span></li>
-        <li><b>THE BUNGALOW</b><span>The restored planter's house, four bedrooms, staffed for one party</span></li>
-      </ul>
+      <div class="rtabs" id="rtabs" role="tablist" aria-label="Residences"></div>
+      <div class="rdetail" id="rdetail" role="tabpanel"></div>
     </div>
   </div>
   <div class="wrap tour">
@@ -400,6 +482,35 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
   </div>
 </section>
 
+<section class="when" id="seasons">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="cap">WHEN TO COME</div>
+      <h2 class="gold">The year in Uva</h2>
+      <p>Badulla sits in the rain shadow of the south-west monsoon, so its driest, brightest months come when the coast is wet. The dry wind of mid-year gives Uva tea its famous flavour.</p>
+    </div>
+    <div class="year rv" id="year"></div>
+    <div class="legend rv" id="legend"></div>
+    <p class="fine rv">A guide to the usual pattern. Mountain weather changes by the hour, and every season has its own beauty.</p>
+  </div>
+</section>
+
+<section class="gal" id="gallery">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="cap">MOMENTS</div>
+      <h2 class="gold">A day at Velora</h2>
+      <p>From hoppers at sunrise to drums by torchlight. Tap any picture to see it full screen.</p>
+    </div>
+  </div>
+  <div class="strip rv" id="strip" tabindex="0" aria-label="Gallery, scroll sideways"></div>
+  <div class="wrap gnav">
+    <button type="button" class="gbtn" id="gprev" aria-label="Previous pictures">←</button>
+    <div class="gbar"><i id="gbar"></i></div>
+    <button type="button" class="gbtn" id="gnext" aria-label="Next pictures">→</button>
+  </div>
+</section>
+
 <section class="enq" id="enquire">
   <div class="bg" aria-hidden="true"></div>
   <div class="wrap">
@@ -422,6 +533,14 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
           <option>October to December</option>
         </select>
       </label>
+      <label class="full">RESIDENCE
+        <select id="q-res" name="residence">
+          <option>Not sure yet</option>
+          <option>Pavilion</option>
+          <option>Hill House</option>
+          <option>The Bungalow</option>
+        </select>
+      </label>
       <label class="full">YOUR STAY<textarea id="q-msg" name="message" placeholder="Number of guests, occasion, anything we should know"></textarea></label>
       <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
       <div class="sends">
@@ -435,15 +554,37 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
 
 <footer>
   <div class="wrap">
-    <div class="wm gold">VELORA</div>
-    <div class="cap" style="margin-top:12px">BADULLA · UVA · CEYLON</div>
-    <nav aria-label="Footer">
-      <a href="#residences">Residences</a>
-      <a href="#experiences">Experiences</a>
-      <a href="#badulla">Badulla</a>
-      <a href="#enquire">Enquire</a>
-    </nav>
-    <small>Concept preview. The name, figures, copy and photographs are placeholders, and the photographs are AI-generated.</small>
+    <div class="fgrid">
+      <div class="fbrand">
+        <div class="wm gold">VELORA</div>
+        <div class="cap">BADULLA · UVA · CEYLON</div>
+        <em class="ayu gold" lang="si">ආයුබෝවන්</em>
+      </div>
+      <div>
+        <div class="cap">EXPLORE</div>
+        <a href="#residences">Residences</a>
+        <a href="#experiences">Experiences</a>
+        <a href="#badulla">Badulla</a>
+        <a href="#seasons">When to come</a>
+        <a href="#gallery">Gallery</a>
+      </div>
+      <div>
+        <div class="cap">REACH US</div>
+        <a id="f-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
+        <a id="f-mail" href="#"></a>
+        <a href="#enquire">Request an introduction</a>
+      </div>
+      <div>
+        <div class="cap">FIND US</div>
+        <span>In the hills above Badulla</span>
+        <span>Uva Province, Sri Lanka</span>
+        <span>The exact address is shared with confirmed guests.</span>
+      </div>
+    </div>
+    <div class="fbase">
+      <small>Concept preview. The name, figures, copy and photographs are placeholders, and the photographs are AI-generated.</small>
+      <a class="totop" href="#top">BACK TO TOP ↑</a>
+    </div>
   </div>
 </footer>
 
@@ -480,6 +621,12 @@ footer small{display:block;margin-top:34px;font-size:14px;color:rgba(243,236,224
   addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeB.click(); });
 }
 </script>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Gallery" hidden>
+  <figure><img id="lbimg" alt=""><figcaption id="lbcap"></figcaption></figure>
+  <button type="button" class="lbx" id="lbx">CLOSE</button>
+  <button type="button" class="lbp" id="lbp" aria-label="Previous picture">←</button>
+  <button type="button" class="lbn" id="lbn" aria-label="Next picture">→</button>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -600,6 +747,7 @@ $("enqform").addEventListener("submit", e => {
     "Email: " + email,
     country ? "Travelling from: " + country : null,
     "Season: " + $("q-season").value,
+    "Residence: " + $("q-res").value,
     msg ? "\nAbout the stay:\n" + msg : null
   ].filter(l => l !== null).join("\n");
   const url = via === "email"
@@ -609,6 +757,116 @@ $("enqform").addEventListener("submit", e => {
   say(via === "email" ? "Your email app is opening with your request." : "WhatsApp is opening with your request.",
       "Press send there, and a member of the family will reply personally.");
 });
+
+
+/* residences: one at a time, with their own photograph */
+{
+  const residences = [
+    { name: "Pavilion", img: "img/pavilion.webp", alt: "A one-bedroom pavilion with a tiled roof, a steaming plunge pool and tea terraces falling to a misty valley",
+      d: "A single room under a deep clay-tile roof, open on three sides. The heated plunge pool sits at the edge of the veranda, so you can swim with the valley below you.",
+      specs: [["1", "Bedroom"], ["2", "Guests"], ["85 m²", "Inside and out"]] },
+    { name: "Hill House", img: "img/hillhouse.webp", alt: "A carved stone bath full of frangipani flowers in a walled fern garden beside an open bedroom",
+      d: "Two bedrooms around a walled garden of ferns and anthuriums, with a stone bath carved from a single granite block. Made for a couple travelling with friends, or a small family.",
+      specs: [["2", "Bedrooms"], ["4", "Guests"], ["160 m²", "Inside and out"]] },
+    { name: "The Bungalow", img: "img/bungalow.webp", alt: "A restored white planter's bungalow with a red roof and long veranda, a jacaranda in flower on the lawn",
+      d: "The estate's original planter's house, restored with its veranda, fireplaces and lawn. It comes with its own cook, butler and car, and is taken by one party at a time.",
+      specs: [["4", "Bedrooms"], ["8", "Guests"], ["420 m²", "With the lawn"]] }
+  ];
+  const imgs = $("rimgs"), tabs = $("rtabs"), det = $("rdetail"), count = $("rcount");
+  imgs.innerHTML = residences.map((r, i) => `<img src="${r.img}" alt="${r.alt}" loading="${i ? "lazy" : "eager"}" decoding="async">`).join("");
+  tabs.innerHTML = residences.map((r, i) => `<button type="button" role="tab" id="rt${i}" aria-controls="rdetail">${r.name.toUpperCase()}</button>`).join("");
+  const ims = [...imgs.children], tbs = [...tabs.children];
+  let cur = -1;
+  const pick = (i, focus) => {
+    if (i === cur) return;
+    cur = i;
+    ims.forEach((el, k) => el.classList.toggle("on", k === i));
+    tbs.forEach((el, k) => { el.setAttribute("aria-selected", k === i); el.tabIndex = k === i ? 0 : -1; });
+    if (focus) tbs[i].focus();
+    const r = residences[i];
+    det.setAttribute("aria-labelledby", "rt" + i);
+    det.innerHTML = `<p>${r.d}</p><div class="specs">${r.specs.map(([a, b]) => `<div><strong>${a}</strong><span>${b}</span></div>`).join("")}</div><button type="button" class="ask">ENQUIRE ABOUT THE ${r.name.toUpperCase()} →</button>`;
+    det.style.animation = "none"; det.offsetWidth; det.style.animation = "";
+    count.textContent = `0${i + 1} / 0${residences.length}`;
+    det.querySelector(".ask").addEventListener("click", () => {
+      $("q-res").value = r.name;
+      $("enquire").scrollIntoView({ behavior: still ? "auto" : "smooth" });
+      setTimeout(() => $("q-name").focus({ preventScroll: true }), still ? 0 : 900);
+    });
+  };
+  tbs.forEach((b, i) => b.addEventListener("click", () => pick(i)));
+  tabs.addEventListener("keydown", e => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { e.preventDefault(); pick((cur + d + residences.length) % residences.length, true); }
+  });
+  pick(0);
+}
+
+/* the year in Uva: a usual pattern for Badulla, not a forecast */
+{
+  const kinds = {
+    dry: { c: "#d9b46a", t: "Dry and bright" },
+    mix: { c: "#8fb7a4", t: "Sun with afternoon showers" },
+    wet: { c: "#6b84b8", t: "Monsoon rains, green and misty" }
+  };
+  const months = [["Jan","wet",62],["Feb","mix",40],["Mar","mix",38],["Apr","mix",50],["May","dry",26],["Jun","dry",14],["Jul","dry",12],["Aug","dry",16],["Sep","dry",26],["Oct","wet",56],["Nov","wet",72],["Dec","wet",76]];
+  $("year").innerHTML = months.map(([m, k, h]) => `<div class="mo${["Jun","Jul","Aug","Sep"].includes(m) ? " best" : ""}" style="--c:${kinds[k].c};--h:${h}px" title="${m}: ${kinds[k].t}"><b>${m.toUpperCase()}</b><i></i></div>`).join("");
+  $("legend").innerHTML = Object.values(kinds).map(k => `<span style="--c:${k.c}">${k.t}</span>`).join("") + `<span style="--c:transparent">Bar height shows how much rain to expect</span>`;
+}
+
+/* gallery strip and full-screen viewer */
+{
+  const shots = [
+    { img: "img/breakfast.webp", t: "Hoppers and kiri bath on the veranda at sunrise" },
+    { img: "img/tea.webp", t: "The pluckers' path through the estate", wide: 1 },
+    { img: "img/tasting.webp", t: "The season's flush, tasted in the old factory" },
+    { img: "img/suite.webp", t: "A Pavilion bedroom, open to the valley" },
+    { img: "img/bridge.webp", t: "The hill railway crossing to Ella", wide: 1 },
+    { img: "img/spa.webp", t: "Warm oils in the Ayurveda pavilion" },
+    { img: "img/dining.webp", t: "Rice and curry, served on the terrace at dusk" },
+    { img: "img/drummers.webp", t: "Kandyan drummers on the lawn by torchlight" },
+    { img: "img/stupa.webp", t: "Lamps lit at the temple in Badulla" }
+  ];
+  const strip = $("strip"), bar = $("gbar"), lb = $("lb"), lbimg = $("lbimg"), lbcap = $("lbcap");
+  strip.innerHTML = shots.map((s, i) => `<button type="button" data-i="${i}"${s.wide ? ' class="wide"' : ""} aria-label="Open: ${s.t}"><img src="${s.img}" alt="" loading="lazy" decoding="async"><span>${s.t}</span></button>`).join("");
+  const step = d => strip.scrollBy({ left: d * strip.clientWidth * .8, behavior: still ? "auto" : "smooth" });
+  $("gprev").addEventListener("click", () => step(-1));
+  $("gnext").addEventListener("click", () => step(1));
+  strip.addEventListener("keydown", e => { if (e.key === "ArrowRight") { e.preventDefault(); step(1); } if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } });
+  const track = () => {
+    const max = strip.scrollWidth - strip.clientWidth, w = Math.max(12, strip.clientWidth / strip.scrollWidth * 100);
+    bar.style.width = w + "%";
+    bar.style.left = (max > 0 ? strip.scrollLeft / max : 0) * (100 - w) + "%";
+  };
+  strip.addEventListener("scroll", track, { passive: true });
+  const tro = new ResizeObserver(track); tro.observe(strip);
+
+  let at = 0, opener = null;
+  const showShot = i => { at = (i + shots.length) % shots.length; lbimg.src = shots[at].img; lbimg.alt = shots[at].t; lbcap.textContent = shots[at].t; lbimg.style.animation = "none"; lbimg.offsetWidth; lbimg.style.animation = ""; };
+  const openLb = (i, from) => { opener = from; showShot(i); lb.hidden = false; document.body.classList.add("lblock"); $("lbx").focus(); };
+  const closeLb = () => { lb.hidden = true; document.body.classList.remove("lblock"); opener && opener.focus({ preventScroll: true }); };
+  strip.addEventListener("click", e => { const b = e.target.closest("button"); if (b) openLb(+b.dataset.i, b); });
+  $("lbx").addEventListener("click", closeLb);
+  $("lbp").addEventListener("click", () => showShot(at - 1));
+  $("lbn").addEventListener("click", () => showShot(at + 1));
+  lb.addEventListener("click", e => { if (e.target === lb) closeLb(); });
+  addEventListener("keydown", e => {
+    if (lb.hidden) return;
+    if (e.key === "Escape") closeLb();
+    else if (e.key === "ArrowRight") showShot(at + 1);
+    else if (e.key === "ArrowLeft") showShot(at - 1);
+    else if (e.key === "Tab") { const f = [$("lbx"), $("lbp"), $("lbn")], k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+  });
+  let sx = null;
+  lb.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+  lb.addEventListener("touchend", e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) showShot(at + (dx < 0 ? 1 : -1)); sx = null; });
+}
+
+/* footer contact links, from the same placeholder contacts as the forms */
+$("f-wa").href = `https://wa.me/${CONTACT.whatsapp}`;
+$("f-wa").textContent = "WhatsApp +" + CONTACT.whatsapp.replace(/^(\d{2})(\d{2})(\d{3})(\d+)$/, "$1 $2 $3 $4");
+$("f-mail").href = "mailto:" + CONTACT.email;
+$("f-mail").textContent = CONTACT.email;
 
 /* phone menu */
 {
