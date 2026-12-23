@@ -11,7 +11,10 @@ The public site:
 
 - `index.html`: the whole page (HTML, CSS and JavaScript inline)
   - cinematic hero with five cross-fading scenes, gold Cinzel wordmark and a private-email gate
-  - The Sanctuary, The Residences, Experiences, a Dunhinda Falls band, Badulla heritage, a private enquiry form, and the footer
+  - The Sanctuary; The Residences, a switcher for Pavilion, Hill House and The Bungalow, each with its own photo, sizes and an "Enquire" link that fills in the form; Experiences; a Dunhinda Falls band; Badulla heritage
+  - When to come: a month-by-month guide to Badulla's usual weather (a pattern, not a forecast; check it before launch)
+  - Moments: a sideways gallery that opens full screen (arrow keys and swipe work)
+  - the private enquiry form (now asks which residence) and a footer with contacts, links and back to top
   - a slow, melancholic piano-and-strings loop written with Web Audio (no audio files). It fades in on the visitor's first tap or key press; SOUND pauses and resumes it, and the choice is remembered
   - a full-screen menu on phones and tablets (under 900px)
   - the enquiry form opens WhatsApp or the visitor's email app with the request written out. The numbers are in `CONTACT` in the page script: Citadel's for now, change them before launch
