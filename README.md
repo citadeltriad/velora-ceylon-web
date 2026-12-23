@@ -55,6 +55,8 @@ Project management for the team and the client: overview, tasks (board and list)
 
 **The client's view of the name.** Client accounts and client reports show the project's "Name the client sees", not its real name. The web address still contains "velora" until the site moves to its own domain.
 
+**On a phone.** The menu has "Add to home screen", which gives the office its own icon and opens it like an app. People stay signed in for 60 days after they last opened it.
+
 **Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in.
 
 Branch previews have no database, so `/manage` shows a notice there.

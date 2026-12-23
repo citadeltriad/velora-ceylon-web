@@ -2,12 +2,18 @@ import { html, $, fill, api, toast, today } from "./lib.js";
 import { showDoor } from "./auth.js";
 import { S, can, isClient, loadMe, loadProject, busy, STATUS, PRIORITY, word, nameOf, stage, isLate } from "./store.js";
 import { VIEWS, F, taskResults, pick, reportText, face } from "./views.js";
-import { onRefresh, itemForm, projectForm, userForm, passwordForm, openDecision, openTask, newTask } from "./dialogs.js";
+import { onRefresh, itemForm, projectForm, userForm, passwordForm, installHelp, openDecision, openTask, newTask } from "./dialogs.js";
 
 /* ---- colours: follow the device unless someone chooses ---- */
 const root = document.documentElement;
 const theme = localStorage.getItem("office-theme"); if (theme) root.dataset.theme = theme;
 const isDark = () => (root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+
+/* ---- opening from an icon, like an app ---- */
+const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installPrompt = null; // Chrome and Edge offer a one-tap install; other browsers get written steps
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; });
+async function install() { if (!installPrompt) return installHelp(); const p = installPrompt; installPrompt = null; await p.prompt(); }
 
 /* ---- addresses look like #/project/view/task ---- */
 const go = (view, item) => { location.hash = `#/${S.pid}/${view}${item ? "/" + item : ""}`; };
@@ -20,7 +26,7 @@ function shell() {
   <nav id="side" aria-label="Main"><p class="mark">Estate Office</p>
     ${S.projects.length > 1 || can("manager") ? html`<label class="switch"><span class="sr">Project</span><select id="switch">${live.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}${old.length > 0 && html`<optgroup label="Archived">${old.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}</optgroup>`}${can("manager") && html`<option value="new">Add a project…</option>`}</select></label>` : ""}
     <div class="links">${show(["overview", "tasks", "timeline", "calendar"])}</div><div class="links">${show(["decisions", "documents", "risks", "money"])}</div><div class="links">${show(["report", "people"])}</div>
-    <div class="me"><p>${face(S.me.id)}<span>${S.me.name}</span></p><button data-act="theme">${isDark() ? "Light colours" : "Dark colours"}</button><button data-act="password">Change password</button><button data-act="signout">Sign out</button></div></nav>
+    <div class="me"><p>${face(S.me.id)}<span>${S.me.name}</span></p><button data-act="theme">${isDark() ? "Light colours" : "Dark colours"}</button>${installed ? "" : html`<button data-act="install">Add to home screen</button>`}<button data-act="password">Change password</button><button data-act="signout">Sign out</button></div></nav>
   <main id="main" tabindex="-1"></main>`;
 }
 
@@ -69,7 +75,7 @@ function csv() {
 }
 
 const ACTS = {
-  csv, print: () => print(), reload: () => location.reload(), password: () => passwordForm(),
+  csv, install, print: () => print(), reload: () => location.reload(), password: () => passwordForm(),
   "clear-filters": () => { Object.assign(F, { q: "", who: "", stage: "", priority: "", only: "" }); draw(); },
   "copy-report": async () => { try { await navigator.clipboard.writeText(reportText(F.clientReport)); toast("Report copied. Paste it into WhatsApp or email."); } catch { toast("The browser blocked copying. Use Print instead.", true); } },
   theme: () => { root.dataset.theme = isDark() ? "light" : "dark"; localStorage.setItem("office-theme", root.dataset.theme); draw(); },

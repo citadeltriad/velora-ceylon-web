@@ -2,7 +2,7 @@ import { fail, uid, now, randomToken, sha256, sameText, hashKey, checkKey, clean
 import { seedLaunchPlan } from "./seed.js";
 
 const COOKIE = "__Secure-estate_office";
-const SESSION_DAYS = 14, INVITE_DAYS = 7;
+const SESSION_DAYS = 60, INVITE_DAYS = 7;
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString();
 const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/manage; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
@@ -22,6 +22,15 @@ export async function currentUser(request, db) {
   if (!token) return null;
   return db.prepare(`SELECT u.id, u.email, u.name, u.title, u.role FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`).bind(await sha256(token), now()).first();
+}
+
+/** Called when the app opens: people who keep using it stay signed in, and a forgotten device drops out after 60 days. */
+export async function renewSession(request, db) {
+  const token = readToken(request);
+  // at most one write a day per device
+  const done = await db.prepare(`UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at < ?`)
+    .bind(inDays(SESSION_DAYS), await sha256(token), inDays(SESSION_DAYS - 1)).run();
+  return done.meta.changes ? { "Set-Cookie": cookie(token, SESSION_DAYS * 86400) } : {};
 }
 
 export async function signOut(request, db) {

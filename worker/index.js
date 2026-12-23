@@ -251,7 +251,7 @@ async function answerDecision(db, user, id, body) {
 
 /* ---- addresses ---- */
 const ROUTES = [
-  ["GET", "/me", ({ db, user }) => bootstrap(db, user)],
+  ["GET", "/me", async ({ request, db, user }) => ({ body: await bootstrap(db, user), headers: await auth.renewSession(request, db) })],
   ["POST", "/password", ({ db, user, body }) => auth.changePassword(db, user, body)],
 
   ["POST", "/users", ({ db, user, body }) => (need(user, "owner"), auth.addUser(db, user, body))],
@@ -386,7 +386,7 @@ async function handle(request, env) {
   for (const [m, pattern, run] of ROUTES) {
     const hit = m === method && pattern.exec(path);
     if (!hit) continue;
-    const r = await run({ db, user, body, ...hit.groups });
+    const r = await run({ request, db, user, body, ...hit.groups });
     return r?.body ? send(r.body, 200, r.headers) : send(r);
   }
   fail(404, "Not found.");

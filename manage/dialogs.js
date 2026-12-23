@@ -55,11 +55,22 @@ export function projectForm(edit) {
 /* ================= accounts ================= */
 function showLink(name, token, fresh) {
   const url = `${location.origin}${location.pathname}#/invite/${token}`;
-  openForm({ title: fresh ? `Invite ${name}` : `New link for ${name}`, intro: "Send this link to them yourself, by WhatsApp or email. It works once, for 7 days, and lets them choose a password. It is not shown again.", fields: [["url", "Link", "text", { value: url }]] });
+  openForm({ title: fresh ? `Invite ${name}` : `New link for ${name}`, intro: "Send this link to them. It works once, for 7 days, and lets them choose a password. It is not shown again.", fields: [["url", "Link", "text", { value: url }]] });
   const input = $("#form input"); input.readOnly = true; input.select();
   const b = document.createElement("button"); b.type = "button"; b.className = "btn main"; b.textContent = "Copy link";
   b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { input.select(); toast("Press Ctrl+C to copy the link.", true); } });
-  $("#form footer").append(b);
+  const w = document.createElement("a"); w.className = "btn"; w.textContent = "Send on WhatsApp"; w.target = "_blank"; w.rel = "noopener noreferrer";
+  w.href = "https://wa.me/?text=" + encodeURIComponent(`Hello ${name}, here is your ${fresh ? "invitation to the Estate Office" : "new password link for the Estate Office"}. Open it and choose a password. The link works once, for 7 days.\n${url}`);
+  $("#form footer").append(w, b);
+}
+
+/* ================= putting it on a phone or computer ================= */
+export function installHelp() {
+  openForm({ title: "Add to your home screen", intro: "The office then opens from its own icon, like an app. The first time, it may ask you to sign in once more.",
+    fields: [] });
+  fill($("#form .fields"), html`<div><h3>iPhone or iPad</h3><p>Open this page in Safari. Tap the Share button, then <b>Add to Home Screen</b>.</p></div>
+    <div><h3>Android</h3><p>Open this page in Chrome. Tap the three dots, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
+    <div><h3>Computer</h3><p>In Chrome or Edge, click the install icon at the right of the address bar.</p></div>`);
 }
 export function userForm(id) {
   const u = id && person(id), live = S.projects.filter(p => !p.archived);
