@@ -884,22 +884,22 @@ $("f-mail").textContent = CONTACT.email;
   matchMedia("(min-width:901px)").addEventListener("change", e => { if (e.matches && sheet.classList.contains("open")) setOpen(false); });
 }
 
-/* warm up the 3D villa so it opens fast. When the guest scrolls near it, fetch its script and models quietly;
-   the textures follow on desktops, or as soon as the guest points at or touches the button. Skipped on data saver and 2G. */
+/* warm up the 3D villa so it opens fast. When the guest scrolls near it, computers quietly fetch everything; phones fetch
+   only the script and the first picture, to save mobile data, and the rest on touch. Skipped on data saver and 2G. */
 {
   const c = navigator.connection || {};
   const ok = !c.saveData && !/(^|-)2g$/.test(c.effectiveType || "");
   const models = ["fern_02","jacaranda_tree","anthurium_botany_01","calathea_orbifolia_01","pachira_aquatica_01","potted_plant_02","rock_07","rock_09","modern_arm_chair_01","modern_coffee_table_01","side_table_01","mid_century_lounge_chair","throw_pillows_01","brass_diya_lantern","planter_pot_clay","ceramic_vase_01","wicker_basket_01","outdoor_table_chair_set_01"];
   const tex = "asphalt_02_arm asphalt_02_diff asphalt_02_nor brown_planks_05_arm brown_planks_05_diff brown_planks_05_nor concrete_floor_01_arm concrete_floor_01_diff concrete_floor_01_nor concrete_pavers_arm concrete_pavers_diff concrete_pavers_nor leafy_grass_arm leafy_grass_diff leafy_grass_nor long_white_tiles_arm long_white_tiles_diff long_white_tiles_nor palm_tree_bark_arm palm_tree_bark_diff palm_tree_bark_nor patio_tiles_arm patio_tiles_diff patio_tiles_nor rough_linen_arm rough_linen_nor rustic_stone_wall_arm rustic_stone_wall_diff rustic_stone_wall_nor sky_day sky_dusk square_tiles_arm square_tiles_diff square_tiles_nor stacked_stone_wall_arm stacked_stone_wall_diff stacked_stone_wall_nor terrazzo_tiles_arm terrazzo_tiles_diff terrazzo_tiles_nor waternormals white_sandstone_blocks_02_arm white_sandstone_blocks_02_diff white_sandstone_blocks_02_nor wood_chips_arm wood_chips_diff wood_chips_nor wood_floor_arm wood_floor_deck_arm wood_floor_deck_diff wood_floor_deck_nor wood_floor_diff wood_floor_nor".split(" ");
+  const phone = Math.min(screen.width, screen.height) < 700 || matchMedia("(pointer: coarse)").matches, dir = phone ? "assets/lite/" : "assets/";   // same rule as villa-3d/index.html
   const got = new Set();
   const get = list => list.forEach(f => { if (got.has(f)) return; got.add(f); fetch("villa-3d/" + f, { priority: "low" }).catch(() => {}); });
-  const core = () => get(["villa.bundle.js?v=3", ...models.map(m => `assets/models/${m}.glb`)]);
-  const all = () => { core(); get(tex.map(t => `assets/tex/${t}.webp`)); };
+  const first = () => get(["villa.bundle.js?v=4", `assets/stills/iso-evening-${innerHeight > innerWidth ? "p" : "l"}.webp`]);
+  const all = () => { first(); get(models.map(m => `${dir}models/${m}.glb`)); if (!phone) get(tex.map(t => `assets/tex/${t}.webp`)); };
   const btn = $("tourOpen");
   ["pointerenter", "touchstart", "focus"].forEach(t => btn.addEventListener(t, all, { once: true, passive: true }));
   if (ok) {
-    const desk = matchMedia("(pointer: fine)").matches;
-    const wo = new IntersectionObserver(([e]) => { if (e.isIntersecting) { wo.disconnect(); (window.requestIdleCallback || setTimeout)(desk ? all : core); } }, { rootMargin: "600px 0px" });
+    const wo = new IntersectionObserver(([e]) => { if (e.isIntersecting) { wo.disconnect(); (window.requestIdleCallback || setTimeout)(phone ? first : all); } }, { rootMargin: "600px 0px" });
     wo.observe(btn);
   }
 }
