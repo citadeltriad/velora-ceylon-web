@@ -1,11 +1,23 @@
-// Velora Ceylon concept site, served as static assets by a Cloudflare Worker.
+// Velora Ceylon: the public site (static files) and the Estate Office at /manage (static files + a small API).
 // Cloudflare dashboard: Workers & Pages > velora-ceylon-web, path "/" (repo root), deploy command "npx wrangler deploy".
 {
   "name": "velora-ceylon-web",
   "compatibility_date": "2025-11-01",
+  "main": "worker/index.js",
   "assets": {
     "directory": ".",
-    "html_handling": "auto-trailing-slash"
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    // only the API runs code; every page and image is still served directly
+    "run_worker_first": ["/manage/api/*"]
   },
+  // No database_id on purpose: Wrangler creates the database on the first deploy and keeps it linked afterwards.
+  "d1_databases": [{ "binding": "DB", "database_name": "velora-estate-office" }],
+  "vars": {
+    // SHA-256 of the one-time setup code. The code itself is not in this repository.
+    "SETUP_CODE_HASH": "ab8868c10772d272d5eccc68fa54f35fd920f9c038364a92b8fca8071e7eca57"
+  },
+  "observability": { "enabled": true },
+  // Branch previews get no database, so /manage shows a notice there and real data stays out of reach.
   "previews": {}
 }

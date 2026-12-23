@@ -5,7 +5,9 @@ The brand name is a placeholder and will change.
 
 ## What's here
 
-A static site, no build step:
+A static site, no build step, plus the **Estate Office** (`/manage`), the private project management system described further down.
+
+The public site:
 
 - `index.html`: the whole page (HTML, CSS and JavaScript inline)
   - cinematic hero with five cross-fading scenes, gold Cinzel wordmark and a private-email gate
@@ -26,17 +28,36 @@ Fonts: Cinzel (wordmark and small caps), Cormorant Garamond (text) and Noto Seri
 
 ## Hosting
 
-A Cloudflare Worker serving static assets (`wrangler.jsonc`), deployed by Cloudflare from `main`.
+A Cloudflare Worker (`wrangler.jsonc`) that serves the static files and runs code only for `/manage/api`, deployed by Cloudflare from `main`.
 `.assetsignore` keeps this README and the config off the site; `_headers` sets security and cache headers.
 The page has `noindex` while it is a concept, and the link-preview tags use the workers.dev address: update both at launch.
 
 ## Run locally
 
 ```sh
-npx serve .
-# or
-python3 -m http.server 8080
+npx serve .        # the public site only
+npx wrangler dev   # with the Estate Office and a local database
 ```
+
+## Estate Office (`/manage`)
+
+Project management for the team and the client: overview, tasks (board and list), timeline with dependencies, calendar, decisions, documents, risks, money in LKR, reports and people. Plain JavaScript, no build step, no packages.
+
+- `manage/`: the pages. `app.js` (addresses, clicks, board dragging), `views.js` (each page), `dialogs.js` (forms and panels), `forms.js`, `store.js`, `auth.js`, `lib.js`, `style.css`
+- `worker/`: the API at `/manage/api`. `index.js` (addresses and permissions), `auth.js` (sign-in, invitations, accounts), `schema.js` (database), `seed.js` (the launch plan from the client brief)
+- `tests/`: `node --test tests/api.test.mjs` starts a throwaway copy and checks permissions, sign-in and data rules
+
+**Database.** Cloudflare D1. The first deploy creates it (`velora-estate-office`), and the Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office --remote --output backup.sql`.
+
+**First account.** Open `/manage/#/setup/<setup code>` once. The code is not in this repository, only its SHA-256 in `wrangler.jsonc` (`SETUP_CODE_HASH`). It stops working as soon as an owner exists. To make a new code, replace the hash: `printf %s "new code" | sha256sum`.
+
+**Roles.** Owner: everything. Manager: everything except accounts. Member: tasks, decisions, risks, documents and time, no money. Client: only shared items on their own projects, and can comment and answer decisions. Permissions are enforced in the Worker, not only hidden on the page.
+
+**The client's view of the name.** Client accounts and client reports show the project's "Name the client sees", not its real name. The web address still contains "velora" until the site moves to its own domain.
+
+**Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in.
+
+Branch previews have no database, so `/manage` shows a notice there.
 
 ## Before launch
 
