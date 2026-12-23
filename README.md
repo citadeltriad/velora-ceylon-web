@@ -20,11 +20,13 @@ The public site:
   - the enquiry form opens WhatsApp or the visitor's email app with the request written out. The numbers are in `CONTACT` in the page script: Citadel's for now, change them before launch
 - `img/`: AI-generated mood photographs (WebP) and `share.jpg`, the link-preview image. Replace them with real photography of the property before launch.
 - `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`: the gold V icon.
-- `villa-3d/`: the interactive 3D villa (three.js, built and minified; about 9 MB, loaded only when a visitor taps "Explore in 3D").
+- `villa-3d/`: the interactive 3D villa (three.js, built and minified; loaded only when a visitor taps "Explore in 3D").
+  - A small script at the top of `villa-3d/index.html` picks a quality level for each device: `high` (computers, about 9 MB), `mid` (phones, tablets, built-in laptop graphics) and `low` (basic or old phones). Phones use the lighter files in `assets/lite/`, under 5 MB. Try one with `?q=low`, `?q=mid`, `?q=high` or `?q=none`.
+  - The viewer lowers its own quality if a device cannot keep up, restarts by itself if the phone takes the graphics memory back, and shows the finished pictures in `assets/stills/` while loading or where 3D cannot run.
   - It opens full screen in an iframe and is removed again on close, so it never slows the rest of the page.
   - Options in the iframe URL: `?time=evening`, `?view=top|street|pool`, `?labels=0|1`, `?title=0`, `?ui=0`, `?ao=0` (no soft contact shading).
   - The two cars load after the first frame. Soft contact shading runs on computers only and switches itself off when the frame rate is low.
-  - Its script and models start downloading quietly once a visitor scrolls near the 3D section (skipped on data saver and 2G), and the viewer preloads the models first, so it usually opens in a second or two.
+  - Its script and models start downloading quietly once a visitor scrolls near the 3D section (skipped on data saver and 2G). Phones fetch only the script and the first picture until the button is touched.
   - Plants, furniture and textures come from Poly Haven (CC0). The BMW X5 (by BMW) and Toyota Prius (by Doz3) are CC BY 4.0: keep the credit line and `credits.html`.
   - When the script changes, raise the `?v=` number in `villa-3d/index.html` and in the warm-up list in `index.html`.
   - Source and build tools are kept outside this repo.
