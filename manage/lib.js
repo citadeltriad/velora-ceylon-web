@@ -58,9 +58,10 @@ export const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many
 
 let timer;
 const el = $("#toast"); // kept here because redrawing a dialog can take the element off the page
-export function toast(message, bad) {
+export function toast(message, bad, undo) {
   // a dialog sits above the page, so the message has to move into it to be seen
   ($("dialog#form[open]") || $("dialog#panel[open]") || document.body).append(el);
-  el.textContent = message; el.className = "show" + (bad ? " bad" : "");
-  clearTimeout(timer); timer = setTimeout(() => { el.className = ""; }, bad ? 7000 : 3000);
+  el.textContent = message; el.className = "show" + (bad ? " bad" : "") + (undo ? " can" : "");
+  if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.addEventListener("click", () => { el.className = ""; undo(); }); el.append(b); }
+  clearTimeout(timer); timer = setTimeout(() => { el.className = ""; }, bad || undo ? 7000 : 3000);
 }

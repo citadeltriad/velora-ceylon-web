@@ -116,6 +116,8 @@ export async function acceptInvite(db, body) {
   return { body: { ok: true }, headers: await startSession(db, used.user_id) };
 }
 
+const freeEmail = async (db, email) => { if (await db.prepare(`SELECT 1 FROM users WHERE email = ?`).bind(email).first()) fail(409, "Someone with that email already has an account."); };
+
 export async function changePassword(db, user, body) {
   const u = await db.prepare(`SELECT pass_salt, pass_hash FROM users WHERE id = ?`).bind(user.id).first();
   const limits = [[`change:${user.id}`, 8]];
@@ -124,9 +126,11 @@ export async function changePassword(db, user, body) {
     await recordFailure(db, limits);
     fail(400, "Your current password is not right.");
   }
-  const salt = randomToken();
+  // the browser mixes the email into the password, so a new email always comes with a new key
+  const salt = randomToken(), email = "email" in body ? cleanEmail(body.email) : user.email;
+  if (email !== user.email) await freeEmail(db, email);
   await db.batch([
-    db.prepare(`UPDATE users SET pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(salt, await hashKey(checkKey(body.key), salt), user.id),
+    db.prepare(`UPDATE users SET email = ?, pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(email, salt, await hashKey(checkKey(body.key), salt), user.id),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
   ]);
   return { body: { ok: true }, headers: await startSession(db, user.id) };
@@ -160,6 +164,11 @@ export async function updateUser(db, me, id, body, own) {
     role: "role" in body ? (own ? OWN_ROLE : ROLE)(body.role, "Role") : u.role,
     active: "active" in body ? flag(body.active) : u.active,
   };
+  const email = "email" in body ? cleanEmail(body.email) : u.email, moved = email !== u.email;
+  if (moved) {
+    if (id === me.id) fail(400, "Change your own email under Email and password.");
+    await freeEmail(db, email);
+  }
   // one statement, so two owners removing each other at the same moment cannot leave the office without one
   const done = await db.prepare(`UPDATE users SET name = ?1, title = ?2, role = ?3, active = ?4 WHERE id = ?5
     AND ((?3 = 'owner' AND ?4 = 1) OR EXISTS (SELECT 1 FROM users WHERE role = 'owner' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?5))`)
@@ -170,7 +179,13 @@ export async function updateUser(db, me, id, body, own) {
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
     db.prepare(`DELETE FROM invites WHERE user_id = ?`).bind(id),
   ]);
-  return { body: { ok: true } };
+  if (!moved) return { body: { ok: true } };
+  // the old password only works with the old email, so they choose a new one from a fresh link
+  await db.batch([
+    db.prepare(`UPDATE users SET email = ?, pass_salt = NULL, pass_hash = NULL WHERE id = ?`).bind(email, id),
+    db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
+  ]);
+  return { body: { ok: true, token: next.active ? await makeInvite(db, id) : null } };
 }
 
 export async function newLink(db, id) {

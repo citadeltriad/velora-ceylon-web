@@ -3,6 +3,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { start, CODE } from "./server.mjs";
+import { nextDate } from "../worker/repeat.js";
 
 let srv, cookie = ""; before(async () => { srv = await start(8797, "../estate"); }); after(() => srv?.stop());
 const key = "a".repeat(64);
@@ -39,4 +40,46 @@ test("only the office is served, never the public site", async () => {
   for (const f of readdirSync(new URL("../manage", import.meta.url)).filter(f => !f.endsWith(".png"))) {
     const x = await fetch(srv.base + "/manage/" + f); assert.equal(x.status, 200, f); assert.doesNotMatch(await x.text(), /velora/i, f);
   }
+});
+
+test("repeating jobs: one next job, right date, same person and steps", async () => {
+  const me = (await call("GET", "/me")).body, pid = me.projects[0].id, load = async () => (await call("GET", "/projects/" + pid)).body;
+  assert.equal((await call("POST", `/projects/${pid}/tasks`, { title: "No date", repeat: "daily" })).status, 400);
+  const { id } = (await call("POST", `/projects/${pid}/tasks`, { title: "Check the pool", repeat: "monthly", start_date: "2099-01-30", due_date: "2099-01-31", assignee_id: me.user.id })).body;
+  await call("POST", `/tasks/${id}/checklist`, { title: "Chlorine" });
+  const both = await Promise.all([call("PATCH", "/tasks/" + id, { status: "done" }), call("PATCH", "/tasks/" + id, { status: "done" })]);
+  assert.equal(both.filter(r => r.body.next).length, 1);
+  let d = await load(), open = d.tasks.filter(t => t.title === "Check the pool" && t.status !== "done");
+  assert.equal(open.length, 1); assert.equal(open[0].due_date, "2099-02-28"); assert.equal(open[0].start_date, "2099-02-27"); assert.equal(open[0].assignee_id, me.user.id);
+  assert.deepEqual(d.checklist.filter(c => c.task_id === open[0].id).map(c => [c.title, c.done]), [["Chlorine", 0]]);
+  assert.equal((await call("PATCH", "/tasks/" + open[0].id, { due_date: null })).status, 400);
+  assert.equal((await call("PATCH", "/tasks/" + open[0].id, { status: "done" })).body.next.due_date, "2099-03-31"); // back to the 31st
+  await call("PATCH", "/tasks/" + id, { status: "todo" });
+  assert.equal((await call("PATCH", "/tasks/" + id, { status: "done" })).body.next, null); // finishing it again adds nothing
+  assert.equal(new Set((await load()).tasks.map(t => t.number)).size, (await load()).tasks.length);
+});
+
+test("dates of the next job", () => {
+  assert.equal(nextDate("2026-12-25", "weekdays", 25, "2026-12-25"), "2026-12-28"); // Friday to Monday
+  assert.equal(nextDate("2026-12-01", "daily", 1, "2026-12-23"), "2026-12-24"); // late: skips the missed days
+  assert.equal(nextDate("2026-12-23", "weekly", 23, "2026-12-20"), "2026-12-30"); // early
+  assert.equal(nextDate("2027-12-31", "monthly", 31, "2027-12-31"), "2028-01-31");
+  assert.equal(nextDate("2028-01-31", "monthly", 31, "2028-01-31"), "2028-02-29");
+});
+
+test("my work, and correcting an email", async () => {
+  const mine = (await call("GET", "/mine")).body;
+  assert.ok(mine.length >= 3 && mine.every(t => t.project)); assert.ok(mine.some(t => t.title === "Check the pool"));
+  const me = (await call("GET", "/me")).body, a = me.users.find(u => u.email === "a@example.com"), owner = cookie, k2 = "b".repeat(64);
+  assert.equal((await call("PATCH", "/users/" + a.id, { email: "o@example.com" })).status, 409);
+  assert.equal((await call("PATCH", "/users/" + me.user.id, { email: "x@example.com" })).status, 400);
+  const r = await call("PATCH", "/users/" + a.id, { email: "Right@example.com" }); assert.match(r.body.token, /^[0-9a-f]{48}$/);
+  cookie = ""; assert.equal((await call("POST", "/invite", { token: r.body.token })).body.email, "right@example.com");
+  assert.equal((await call("POST", "/invite/accept", { token: r.body.token, key: k2 })).status, 200);
+  assert.equal((await call("POST", "/password", { email: "o@example.com", current: k2, key: k2 })).status, 409);
+  assert.equal((await call("POST", "/password", { email: "mine@example.com", current: k2, key })).status, 200);
+  assert.equal((await call("GET", "/me")).body.user.email, "mine@example.com");
+  cookie = owner;
+  const again = await call("PATCH", "/users/" + a.id, { email: "third@example.com" }); assert.equal(again.status, 200);
+  cookie = ""; assert.equal((await call("POST", "/signin", { email: "mine@example.com", key })).status, 401); cookie = owner;
 });

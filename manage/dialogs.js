@@ -1,6 +1,6 @@
-import { html, $, fill, api, toast, today, dShort, stamp, hours, readHours, readMoney } from "./lib.js";
+import { html, $, fill, api, toast, today, due, dShort, stamp, hours, readHours, readMoney } from "./lib.js";
 import { openForm } from "./forms.js";
-import { S, can, isClient, STATUS, PRIORITY, HEALTH, PROJECT_STATUS, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, person, people, task, steps, blockers, loadMe } from "./store.js";
+import { S, can, isClient, STATUS, PRIORITY, REPEAT, HEALTH, PROJECT_STATUS, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, person, people, task, steps, blockers, loadMe } from "./store.js";
 
 let refresh; // set by app.js: reload the project and redraw the page behind the dialog
 export const onRefresh = f => { refresh = f; };
@@ -77,10 +77,10 @@ export function userForm(id) {
   const values = u ? { ...u, project_ids: S.project_clients.filter(c => c.user_id === id).map(c => c.project_id) } : { role: "member", project_ids: live.length === 1 ? [live[0].id] : [] };
   openForm({
     title: u ? u.name : "Add a person", values, button: u ? "Save changes" : "Create invitation", done: u && "Changes saved",
-    fields: [["name", "Name", "text", { required: true, max: 80, auto: "off" }], ...(u ? [] : [["email", "Email", "email", { required: true, auto: "off", hint: "They sign in with this. Nothing is sent to it." }]]), ["title", "Job title", "text", { max: 80, auto: "off" }],
+    fields: [["name", "Name", "text", { required: true, max: 80, auto: "off" }], ...(id === S.me.id ? [] : [["email", "Email", "email", { required: true, auto: "off", hint: u ? "If you change it, they need a new link to choose a password again." : "They sign in with this. Nothing is sent to it." }]]), ["title", "Job title", "text", { max: 80, auto: "off" }],
       ["role", "Role", "select", { options: ROLES }], ["project_ids", "Projects this client can see", "checks", { options: live.map(p => [p.id, p.name]) }], ...(u ? [["active", "Account is active", "check", { hint: "Turn this off to sign them out and block the account." }]] : [])],
     save: async v => {
-      if (u) { await api("PATCH", "/users/" + id, v); await loadMe(); return refresh(); }
+      if (u) { const r = await api("PATCH", "/users/" + id, v); await loadMe(); await refresh(); return r.token && (() => showLink(v.name, r.token, !u.joined)); }
       const r = await api("POST", "/users", v);
       await loadMe(); await refresh();
       return () => showLink(v.name, r.token, true);
@@ -96,8 +96,15 @@ export function userForm(id) {
 }
 export async function passwordForm() {
   const { stretch } = await import("./auth.js");
-  openForm({ title: "Change your password", button: "Change password", done: "Password changed. Other devices are signed out.", fields: [["current", "Current password", "password", { required: true, auto: "current-password" }], ["next", "New password", "password", { required: true, auto: "new-password", hint: "At least 10 characters." }]],
-    save: async v => { if (v.next.length < 10) throw new Error("Use at least 10 characters for the new password."); await api("POST", "/password", { current: await stretch(S.me.email, v.current), key: await stretch(S.me.email, v.next) }); } });
+  openForm({ title: "Email and password", button: "Save changes", done: "Saved. Other devices are signed out.", values: { email: S.me.email },
+    fields: [["email", "Email you sign in with", "email", { required: true, auto: "username" }], ["current", "Current password", "password", { required: true, auto: "current-password" }], ["next", "New password", "password", { auto: "new-password", hint: "At least 10 characters. Leave it empty to keep the one you have." }]],
+    save: async v => {
+      const email = v.email.trim().toLowerCase();
+      if (v.next && v.next.length < 10) throw new Error("Use at least 10 characters for the new password.");
+      if (!v.next && email === S.me.email) throw new Error("Change the email or write a new password first.");
+      await api("POST", "/password", { email, current: await stretch(S.me.email, v.current), key: await stretch(email, v.next || v.current) });
+      await loadMe(); await refresh();
+    } });
 }
 
 /* ================= comments, shared by tasks and decisions ================= */
@@ -147,7 +154,7 @@ export function newTask(status = "todo") {
   openForm({
     title: "Add a task", button: "Add task", values: { status, assignee_id: "" },
     fields: [["title", "What needs doing", "text", { required: true, max: 200 }], ["status", "Status", "select", { options: STATUS, half: true }], ["priority", "Priority", "select", { options: PRIORITY, value: "normal", half: true }], ["assignee_id", "Person", "select", { options: who("Nobody yet"), half: true }], ["milestone_id", "Stage", "select", { options: [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], half: true }],
-      ["start_date", "Starts", "date", { half: true }], ["due_date", "Due", "date", { half: true }], ["description", "Details", "area"], ["client_visible", "Show to the client", "check", { hint: shareHint }]],
+      ["start_date", "Starts", "date", { half: true }], ["due_date", "Due", "date", { half: true }], ["repeat", "Repeats", "select", { options: REPEAT, hint: "When it is marked done, the next one is added by itself." }], ["description", "Details", "area"], ["client_visible", "Show to the client", "check", { hint: shareHint }]],
     save: async v => { const r = await api("POST", `/projects/${S.pid}/tasks`, v); await refresh(); toast(`Task ${r.number} added`); },
   });
 }
@@ -161,7 +168,7 @@ export function openTask(number) {
   fill(box, html`<div class="inner"><header><p class="soft">Task ${t.number}</p><p class="saved soft" role="status"></p><button class="x" data-close-panel aria-label="Close">×</button></header>
   ${edit ? html`<form class="taskform"><label class="field"><span class="sr">Title</span><textarea class="bigtitle" name="title" rows="1" maxlength="200">${t.title}</textarea></label>
     <div class="fields">${select("status", "Status", STATUS, t.status)}${select("priority", "Priority", PRIORITY, t.priority)}${select("assignee_id", "Person", who("Nobody yet", t.assignee_id), t.assignee_id)}${select("milestone_id", "Stage", [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], t.milestone_id)}
-    ${input("start_date", "Starts", "date", t.start_date)}${input("due_date", "Due", "date", t.due_date)}${input("estimate_minutes", "Estimate", "text", t.estimate_minutes ? hours(t.estimate_minutes) : "", "2h 30m")}
+    ${input("start_date", "Starts", "date", t.start_date)}${input("due_date", "Due", "date", t.due_date)}${input("estimate_minutes", "Estimate", "text", t.estimate_minutes ? hours(t.estimate_minutes) : "", "2h 30m")}${select("repeat", "Repeats", REPEAT, t.repeat)}
     ${!S.own && html`<label class="check half"><input type="checkbox" name="client_visible" ${t.client_visible ? html`checked` : ""}><span>Show to the client<small>${shareHint}</small></span></label>`}</div>
     <label class="field"><span>Details</span><textarea name="description" rows="4" maxlength="8000">${t.description}</textarea></label></form>`
     : html`<h2>${t.title}</h2><p class="soft">${word(STATUS, t.status)}${t.due_date && `. Due ${dShort(t.due_date)}`}${t.assignee_id && `. ${nameOf(t.assignee_id)}`}</p>${t.description && html`<p class="text">${t.description}</p>`}`}
@@ -181,7 +188,8 @@ export function openTask(number) {
       try {
         if (name === "estimate_minutes") { v = readHours(v); el.value = v ? hours(v) : ""; }
         saved.textContent = "Saving…";
-        await api("PATCH", "/tasks/" + t.id, { [name]: v }); await refresh(); saved.textContent = "Saved";
+        const r = await api("PATCH", "/tasks/" + t.id, { [name]: v }); await refresh(); saved.textContent = "Saved";
+        if (r.next) { form.repeat.value = ""; toast(`Done. The next one is due ${due(r.next.due_date)}.`); }
         if (name === "client_visible" && $("#panel").dataset.id === t.id) drawComments("tasks", current());
       } catch (x) { saved.textContent = ""; back(); if (name === "title") grow(); toast(x.message, true); }
     });

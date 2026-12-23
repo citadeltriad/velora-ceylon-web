@@ -1,7 +1,7 @@
 import { html, $, fill, today, addDays, daysBetween, weekday, dShort, dLong, dMonth, stamp, dayOf, due, lkr, hours, plural } from "./lib.js";
-import { S, can, isClient, STATUS, PRIORITY, HEALTH, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, people, stage, steps, blockers, isBlocked, isLate, comments, riskScore } from "./store.js";
+import { S, can, isClient, STATUS, PRIORITY, REPEAT, HEALTH, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, people, stage, steps, blockers, isBlocked, isLate, comments, riskScore } from "./store.js";
 
-export const F = { q: "", who: "", stage: "", priority: "", only: "", mode: localStorage.getItem("office-tasks") || "board", zoom: localStorage.getItem("office-zoom") || "week", month: null, clientReport: false };
+export const F = { q: "", who: "", stage: "", priority: "", only: "", mode: localStorage.getItem("office-tasks") || (innerWidth < 860 ? "list" : "board"), zoom: localStorage.getItem("office-zoom") || "week", month: null, clientReport: false };
 
 const signal = s => html`<i class="sig ${s}" aria-hidden="true"></i>`;
 const initials = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
@@ -10,15 +10,28 @@ const dueTag = t => t.due_date && html`<span class="due ${isLate(t) ? "late" : "
 const head = (title, note, ...actions) => html`<div class="head"><div><h1>${title}</h1>${note && html`<p class="soft">${note}</p>`}</div><div class="actions">${actions}</div></div>`;
 const add = (what, label) => html`<button class="btn main" data-new="${what}">${label}</button>`;
 const empty = (text, action) => html`<div class="empty"><p>${text}</p>${action}</div>`;
-const taskRow = t => html`<li><button class="row" data-task="${t.number}">${signal(t.status)}<span class="grow">${t.title}</span>${isBlocked(t) && html`<span class="tag wait">Waiting</span>`}${dueTag(t)}${face(t.assignee_id)}</button></li>`;
+const tick = t => can("member") && t.status !== "done" ? html`<button class="tick" data-done="${t.id}" aria-label="Mark done: ${t.title}" title="Mark done">${signal(t.status)}</button>` : html`<span class="tick">${signal(t.status)}</span>`;
+const taskRow = t => html`<li class="ticked">${tick(t)}<button class="row" data-task="${t.number}"><span class="grow">${t.title}</span>${isBlocked(t) && html`<span class="tag wait">Waiting</span>`}${dueTag(t)}${face(t.assignee_id)}</button></li>`;
 const rows = (list, none) => list.length ? html`<ul class="rows">${list}</ul>` : html`<p class="soft none">${none}</p>`;
 const byDue = (a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : (a.due_date || "9") > (b.due_date || "9") ? 1 : a.number - b.number;
 const stageTasks = m => S.d.tasks.filter(t => t.milestone_id === m.id);
+
+/* ================= my work: one person, every project ================= */
+function mine() {
+  const t = today(), week = addDays(t, 7), open = S.mine.filter(x => x.status !== "done"), many = new Set(S.mine.map(x => x.project_id)).size > 1;
+  const row = x => html`<li class="ticked">${tick(x)}<button class="row" data-task="${x.number}" data-pid="${x.project_id}"><span class="grow">${x.title}${(many || x.repeat) && html`<small>${[many && x.project, x.repeat && word(REPEAT, x.repeat)].filter(Boolean).join(", ")}</small>`}</span>${(x.priority === "urgent" || x.priority === "high") && html`<span class="tag ${x.priority}">${word(PRIORITY, x.priority)}</span>`}${x.waiting ? html`<span class="tag wait">Waiting</span>` : ""}${dueTag(x)}</button></li>`;
+  const groups = [["Late", x => x.due_date && x.due_date < t], ["Today", x => x.due_date === t], ["Next 7 days", x => x.due_date > t && x.due_date <= week], ["Later", x => x.due_date > week], ["No date", x => !x.due_date]].map(([h, f]) => [h, open.filter(f)]).filter(g => g[1].length);
+  const done = S.mine.filter(x => x.status === "done" && dayOf(x.completed_at) === t);
+  return html`${head("My work", "Everything given to you, in every project. Tap the circle when a job is finished.")}
+  <div class="mine">${groups.length ? groups.map(([h, l]) => html`<section><h2 class="${h === "Late" ? "late" : ""}">${h} <span class="soft">${l.length}</span></h2>${rows(l.map(row))}</section>`) : empty(done.length ? "All finished. Nothing else is waiting for you." : "Nothing is assigned to you right now.")}
+  ${done.length > 0 && html`<section><h2>Finished today <span class="soft">${done.length}</span></h2>${rows(done.map(row))}</section>`}</div>`;
+}
 
 /* ================= overview ================= */
 // The stages drawn as stops on a railway line. The last stop is launch, as Badulla is the last stop on the hill railway.
 function line() {
   const ms = S.d.milestones, t = today();
+  if (!ms.length && S.own && !can("manager")) return "";
   if (!ms.length) return empty(S.own ? "No stages yet. They help with work that happens in steps, such as a renovation." : "No stages yet. Stages are the stops between today and launch.", can("manager") && add("milestone", "Add a stage"));
   const now = ms.findIndex(m => !m.done);
   return html`<ol class="line" aria-label="Stages">${ms.map((m, i) => {
@@ -73,18 +86,22 @@ const card = t => {
   return html`<button class="card" data-task="${t.number}" data-id="${t.id}" ${can("member") ? html`draggable="true"` : ""}>
     <span class="ct">${t.title}</span>
     <span class="cm">${(t.priority === "urgent" || t.priority === "high") && html`<span class="tag ${t.priority}">${word(PRIORITY, t.priority)}</span>`}${isBlocked(t) && html`<span class="tag wait">Waiting</span>`}
-    ${dueTag(t)}${cl.length > 0 && html`<span>${cl.filter(c => c.done).length}/${cl.length}</span>`}${n > 0 && html`<span>${plural(n, "comment")}</span>`}<span class="grow"></span>${face(t.assignee_id)}</span></button>`;
+    ${dueTag(t)}${t.repeat && html`<span>${word(REPEAT, t.repeat)}</span>`}${cl.length > 0 && html`<span>${cl.filter(c => c.done).length}/${cl.length}</span>`}${n > 0 && html`<span>${plural(n, "comment")}</span>`}<span class="grow"></span>${face(t.assignee_id)}</span></button>`;
 };
 export function taskResults() {
   const list = pick();
   if (!S.d.tasks.length) return empty(isClient() ? "No tasks have been shared with you yet." : "No tasks yet.", can("member") && add("task", "Add a task"));
   if (!list.length) return empty("No tasks match these filters.", html`<button class="btn" data-act="clear-filters">Clear filters</button>`);
   if (F.mode === "board") return html`<div class="board">${STATUS.map(([k, label]) => {
-    const col = list.filter(t => t.status === k);
-    return html`<section class="col" data-status="${k}"><h2>${signal(k)}${label} <span class="soft">${col.length}</span></h2><div class="stack">${col.map(card)}</div>
+    let col = list.filter(t => t.status === k);
+    const all = col.length;
+    if (k === "done") col = col.sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1)).slice(0, 20); // newest first; the list shows them all
+    return html`<section class="col" data-status="${k}"><h2>${signal(k)}${label} <span class="soft">${all}</span></h2><div class="stack">${col.map(card)}</div>${all > col.length && html`<p class="soft more">${all - col.length} older ones are in the list.</p>`}
       ${can("member") && k !== "done" && html`<button class="addcard" data-new="task" data-status="${k}">Add a task</button>`}</section>`;
   })}</div>`;
   const groups = [...S.d.milestones.map(m => [m.name, list.filter(t => t.milestone_id === m.id)]), ["No stage", list.filter(t => !t.milestone_id)]].filter(g => g[1].length);
+  // a table this wide would hide the due date on a phone
+  if (innerWidth <= 860) return html`${groups.map(([name, ts]) => html`<section class="grouped"><h2>${name} <span class="soft">${ts.length}</span></h2>${rows([...ts].sort((a, b) => (a.status === "done") - (b.status === "done") || byDue(a, b)).map(taskRow))}</section>`)}`;
   return html`<div class="scroll"><table class="table tasks"><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Person</th><th>Due</th></tr></thead>
     ${groups.map(([name, ts]) => html`<tbody><tr class="group"><th colspan="5" scope="rowgroup">${name} <span class="soft">${ts.length}</span></th></tr>${ts.map(t => html`<tr>
     <td><button class="link" data-task="${t.number}"><span class="num">${t.number}</span>${t.title}</button>${isBlocked(t) && html` <span class="tag wait">Waiting</span>`}</td>
@@ -235,7 +252,7 @@ function report() {
     html`<button class="btn" data-act="copy-report">Copy as text</button>`, html`<button class="btn main" data-act="print">Print or save PDF</button>`)}
   <article class="sheet"><header><h1 class="title">${r.title}</h1><p>${dLong(r.t)}</p></header>
     <p class="health ${r.p.health}"><b>${word(HEALTH, r.p.health)}</b>${!c && r.p.health_note && html` <span>${r.p.health_note}</span>`}</p>
-    <section><h2>Stages</h2><table class="table"><tbody>${r.stages.map(m => html`<tr><td>${m.name}</td><td>${m.done ? "Finished" : m.due_date ? `By ${dShort(m.due_date)}` : ""}</td>${!c && html`<td class="n">${m.k} of ${m.n} done</td>`}</tr>`)}</tbody></table></section>
+    <section><h2>Stages</h2><table class="table"><tbody>${r.stages.map(m => html`<tr><td>${m.name}</td><td class="nowrap">${m.done ? "Finished" : m.due_date ? `By ${dShort(m.due_date)}` : ""}</td>${!c && html`<td class="n">${m.k} of ${m.n} done</td>`}</tr>`)}</tbody></table></section>
     ${block("Finished this week", r.done.map(x => html`<li>${x.title}</li>`), "Nothing was finished in the last 7 days.")}
     ${block("Late", r.late.map(x => html`<li>${x.title}, <span class="late">due ${dShort(x.due_date)}</span>${who(x)}</li>`))}
     ${block("Next 7 days", r.next.map(x => html`<li>${x.title}, ${dShort(x.due_date)}${who(x)}</li>`), "Nothing is due.")}
@@ -243,7 +260,7 @@ function report() {
     ${block("Decided this week", r.decided.map(d => html`<li>${d.name} <b>${d.outcome}</b></li>`))}
     ${block("Main risks", r.risks.map(x => html`<li>${x.name}${x.response && html` <span class="soft">${x.response}</span>`}</li>`))}
     ${!c && perPerson.size > 0 && html`<section><h2>Hours so far</h2><table class="table"><tbody>${[...perPerson].map(([id, m]) => html`<tr><td>${nameOf(id)}</td><td class="n">${hours(m)}</td></tr>`)}</tbody></table>
-      <h3>By task</h3><table class="table"><tbody>${[...perTask].sort((a, b) => b[1] - a[1]).map(([id, m]) => { const q = S.d.tasks.find(z => z.id === id); return html`<tr><td>${q?.title}</td><td class="n">${hours(m)}${q?.estimate_minutes ? html` <span class="soft">of ${hours(q.estimate_minutes)}</span>` : ""}</td></tr>`; })}</tbody></table></section>`}
+      <h3>By task</h3><table class="table"><tbody>${[...perTask].sort((a, b) => b[1] - a[1]).map(([id, m]) => { const q = S.d.tasks.find(z => z.id === id); return html`<tr><td>${q?.title || "Older repeated jobs"}</td><td class="n">${hours(m)}${q?.estimate_minutes ? html` <span class="soft">of ${hours(q.estimate_minutes)}</span>` : ""}</td></tr>`; })}</tbody></table></section>`}
   </article>`;
 }
 
@@ -259,6 +276,7 @@ function team() {
 }
 
 export const VIEWS = {
+  mine: ["My work", mine, "member"],
   overview: ["Overview", overview, "client"], tasks: ["Tasks", tasks, "client"], timeline: ["Timeline", timeline, "client"], calendar: ["Calendar", calendar, "client"],
   decisions: ["Decisions", decisions, "client"], documents: ["Documents", documents, "client"], risks: ["Risks", risks, "member"], money: ["Money", money, "manager"], report: ["Report", report, "member"], people: ["People", team, "member"],
 };
