@@ -438,7 +438,7 @@ footer{padding:clamp(60px,8vw,90px) 0 32px;border-top:1px solid var(--line);back
     <h2 class="gold rv">Step inside before you arrive</h2>
     <p class="rv">Turn the villa, look down into every room and walk the garden to the pool. Drag to rotate, pinch or scroll to zoom, and switch between day and evening.</p>
     <button class="tour-open rv" id="tourOpen" type="button" aria-haspopup="dialog">
-      <img src="img/villa-3d.webp" alt="The villa at dusk seen from above: lit rooms, a timber deck, a kidney-shaped pool and coconut palms inside a stone garden wall" loading="lazy" width="1280" height="800">
+      <img src="img/villa-3d.webp?v=3" alt="The villa at dusk seen from above: lit rooms, a timber deck, a kidney-shaped pool and coconut palms inside a stone garden wall, with tea rows around it" loading="lazy" width="1280" height="800">
       <span>EXPLORE IN 3D</span>
     </button>
   </div>
@@ -889,11 +889,11 @@ $("f-mail").textContent = CONTACT.email;
 {
   const c = navigator.connection || {};
   const ok = !c.saveData && !/(^|-)2g$/.test(c.effectiveType || "");
-  const models = ["fern_02","anthurium_botany_01","calathea_orbifolia_01","pachira_aquatica_01","potted_plant_02","rock_07","rock_09","modern_arm_chair_01","modern_coffee_table_01","side_table_01","mid_century_lounge_chair","throw_pillows_01","brass_diya_lantern","planter_pot_clay","ceramic_vase_01","wicker_basket_01","outdoor_table_chair_set_01"];
-  const tex = "asphalt_02_arm asphalt_02_diff asphalt_02_nor brown_planks_05_arm brown_planks_05_diff brown_planks_05_nor concrete_floor_01_arm concrete_floor_01_diff concrete_floor_01_nor concrete_pavers_arm concrete_pavers_diff concrete_pavers_nor leafy_grass_arm leafy_grass_diff leafy_grass_nor long_white_tiles_arm long_white_tiles_diff long_white_tiles_nor palm_tree_bark_arm palm_tree_bark_diff palm_tree_bark_nor patio_tiles_arm patio_tiles_diff patio_tiles_nor rough_linen_arm rough_linen_nor rustic_stone_wall_arm rustic_stone_wall_diff rustic_stone_wall_nor sky_day sky_dusk sparse_grass_arm sparse_grass_diff sparse_grass_nor square_tiles_arm square_tiles_diff square_tiles_nor stacked_stone_wall_arm stacked_stone_wall_diff stacked_stone_wall_nor terrazzo_tiles_arm terrazzo_tiles_diff terrazzo_tiles_nor waternormals white_sandstone_blocks_02_arm white_sandstone_blocks_02_diff white_sandstone_blocks_02_nor wood_chips_arm wood_chips_diff wood_chips_nor wood_floor_arm wood_floor_deck_arm wood_floor_deck_diff wood_floor_deck_nor wood_floor_diff wood_floor_nor".split(" ");
+  const models = ["fern_02","jacaranda_tree","anthurium_botany_01","calathea_orbifolia_01","pachira_aquatica_01","potted_plant_02","rock_07","rock_09","modern_arm_chair_01","modern_coffee_table_01","side_table_01","mid_century_lounge_chair","throw_pillows_01","brass_diya_lantern","planter_pot_clay","ceramic_vase_01","wicker_basket_01","outdoor_table_chair_set_01"];
+  const tex = "asphalt_02_arm asphalt_02_diff asphalt_02_nor brown_planks_05_arm brown_planks_05_diff brown_planks_05_nor concrete_floor_01_arm concrete_floor_01_diff concrete_floor_01_nor concrete_pavers_arm concrete_pavers_diff concrete_pavers_nor leafy_grass_arm leafy_grass_diff leafy_grass_nor long_white_tiles_arm long_white_tiles_diff long_white_tiles_nor palm_tree_bark_arm palm_tree_bark_diff palm_tree_bark_nor patio_tiles_arm patio_tiles_diff patio_tiles_nor rough_linen_arm rough_linen_nor rustic_stone_wall_arm rustic_stone_wall_diff rustic_stone_wall_nor sky_day sky_dusk square_tiles_arm square_tiles_diff square_tiles_nor stacked_stone_wall_arm stacked_stone_wall_diff stacked_stone_wall_nor terrazzo_tiles_arm terrazzo_tiles_diff terrazzo_tiles_nor waternormals white_sandstone_blocks_02_arm white_sandstone_blocks_02_diff white_sandstone_blocks_02_nor wood_chips_arm wood_chips_diff wood_chips_nor wood_floor_arm wood_floor_deck_arm wood_floor_deck_diff wood_floor_deck_nor wood_floor_diff wood_floor_nor".split(" ");
   const got = new Set();
   const get = list => list.forEach(f => { if (got.has(f)) return; got.add(f); fetch("villa-3d/" + f, { priority: "low" }).catch(() => {}); });
-  const core = () => get(["villa.bundle.js", ...models.map(m => `assets/models/${m}.glb`)]);
+  const core = () => get(["villa.bundle.js?v=3", ...models.map(m => `assets/models/${m}.glb`)]);
   const all = () => { core(); get(tex.map(t => `assets/tex/${t}.webp`)); };
   const btn = $("tourOpen");
   ["pointerenter", "touchstart", "focus"].forEach(t => btn.addEventListener(t, all, { once: true, passive: true }));
