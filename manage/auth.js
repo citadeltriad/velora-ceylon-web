@@ -26,7 +26,11 @@ function door(title, intro, fields, button, run) {
       return bad.focus();
     }
     err.textContent = ""; btn.disabled = true; btn.textContent = "One moment…";
-    try { await run(Object.fromEntries(new FormData(form))); location.hash = ""; location.reload(); }
+    try {
+      await run(Object.fromEntries(new FormData(form)));
+      if (/^#\/(invite|setup)/.test(location.hash)) location.hash = ""; // any other address is a task someone was sent, so open it
+      location.reload();
+    }
     catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = button; }
   });
 }

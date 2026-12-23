@@ -57,6 +57,12 @@ Project management for the team and the client: overview, tasks (board and list)
 
 **Database.** Cloudflare D1. The first deploy creates it (`velora-estate-office`), and the Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office --remote --output backup.sql`.
 
+Cloudflare also keeps every past minute of both databases, for 7 days on its free plan and 30 days on the paid one. To go back: `npx wrangler d1 time-travel restore estate-office --timestamp=2026-12-23T10:00:00Z` (or `velora-estate-office`). It replaces the whole database, so export first.
+
+**Limits of the free plan.** The databases of one Cloudflare account may read 5 million rows a day together. After that every request fails until midnight UTC (05:30 in Sri Lanka). Loading a project with 750 tasks reads about 8,000 rows, so an open page asks only `GET /rev` every 30 seconds (3 rows) and loads the rest when that number has gone up. Every saved change raises it: keep that when you add an address to `worker/index.js`.
+
+**Where it runs.** `placement` in both `wrangler.jsonc` files runs the API beside the databases, which are in North America. If they are recreated in Asia, change the region to `aws:ap-southeast-1`.
+
 **First account.** Open `/manage/#/setup/<setup code>` once. The code is not in this repository, only its SHA-256 in `wrangler.jsonc` (`SETUP_CODE_HASH`). It stops working as soon as an owner exists. To make a new code, replace the hash: `printf %s "new code" | sha256sum`.
 
 **Roles.** Owner: everything. Manager: everything except accounts. Member: tasks, decisions, risks, documents and time, no money. Client: only shared items on their own projects, and can comment and answer decisions. Permissions are enforced in the Worker, not only hidden on the page.
@@ -69,7 +75,7 @@ Project management for the team and the client: overview, tasks (board and list)
 
 **On a phone.** The menu has "Add to home screen", which gives the office its own icon and opens it like an app. People stay signed in for 60 days after they last opened it.
 
-**Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in.
+**Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in. Turning an account off asks who takes over the open tasks, with the repeating ones.
 
 Branch previews have no database, so `/manage` shows a notice there.
 

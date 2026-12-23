@@ -4,6 +4,9 @@ import { seedLaunchPlan, seedEstate } from "./seed.js";
 /** The estate's own office (estate/wrangler.jsonc): separate database, no client accounts, and nothing from the launch plan. */
 export const isOwn = env => env.SPACE === "estate";
 
+/** Tells open pages that something changed (see GET /rev). */
+export const BUMP = `UPDATE office SET rev = rev + 1`;
+
 const COOKIE = "__Secure-estate_office";
 const SESSION_DAYS = 60, INVITE_DAYS = 7;
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString();
@@ -112,6 +115,7 @@ export async function acceptInvite(db, body) {
   await db.batch([
     db.prepare(`UPDATE users SET pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(salt, hash, used.user_id),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(used.user_id),
+    db.prepare(BUMP),
   ]);
   return { body: { ok: true }, headers: await startSession(db, used.user_id) };
 }
@@ -132,6 +136,7 @@ export async function changePassword(db, user, body) {
   await db.batch([
     db.prepare(`UPDATE users SET email = ?, pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(email, salt, await hashKey(checkKey(body.key), salt), user.id),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
+    db.prepare(`DELETE FROM invites WHERE user_id = ?`).bind(user.id), // a password link sent earlier stops working too
   ]);
   return { body: { ok: true }, headers: await startSession(db, user.id) };
 }
@@ -169,6 +174,8 @@ export async function updateUser(db, me, id, body, own) {
     if (id === me.id) fail(400, "Change your own email under Email and password.");
     await freeEmail(db, email);
   }
+  const leaving = u.active && !next.active, heir = leaving && body.hand_to ? String(body.hand_to) : null;
+  if (heir && !(await db.prepare(`SELECT 1 FROM users WHERE id = ? AND id <> ? AND active = 1 AND role <> 'client'`).bind(heir, id).first())) fail(400, "Choose someone with an active account to take over the tasks.");
   // one statement, so two owners removing each other at the same moment cannot leave the office without one
   const done = await db.prepare(`UPDATE users SET name = ?1, title = ?2, role = ?3, active = ?4 WHERE id = ?5
     AND ((?3 = 'owner' AND ?4 = 1) OR EXISTS (SELECT 1 FROM users WHERE role = 'owner' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?5))`)
@@ -178,6 +185,8 @@ export async function updateUser(db, me, id, body, own) {
   if (!next.active) await db.batch([
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
     db.prepare(`DELETE FROM invites WHERE user_id = ?`).bind(id),
+    // otherwise their jobs, and every repeat of them, would wait for someone who no longer signs in
+    ...(leaving ? [db.prepare(`UPDATE tasks SET assignee_id = ?, updated_at = ? WHERE assignee_id = ? AND status <> 'done'`).bind(heir, now(), id)] : []),
   ]);
   if (!moved) return { body: { ok: true } };
   // the old password only works with the old email, so they choose a new one from a fresh link

@@ -78,7 +78,8 @@ export function userForm(id) {
   openForm({
     title: u ? u.name : "Add a person", values, button: u ? "Save changes" : "Create invitation", done: u && "Changes saved",
     fields: [["name", "Name", "text", { required: true, max: 80, auto: "off" }], ...(id === S.me.id ? [] : [["email", "Email", "email", { required: true, auto: "off", hint: u ? "If you change it, they need a new link to choose a password again." : "They sign in with this. Nothing is sent to it." }]]), ["title", "Job title", "text", { max: 80, auto: "off" }],
-      ["role", "Role", "select", { options: ROLES }], ["project_ids", "Projects this client can see", "checks", { options: live.map(p => [p.id, p.name]) }], ...(u ? [["active", "Account is active", "check", { hint: "Turn this off to sign them out and block the account." }]] : [])],
+      ["role", "Role", "select", { options: ROLES }], ["project_ids", "Projects this client can see", "checks", { options: live.map(p => [p.id, p.name]) }], ...(u ? [["active", "Account is active", "check", { hint: "Turn this off to sign them out and block the account." }]] : []),
+      ...(u?.active ? [["hand_to", "Give their open tasks to", "select", { options: [["", "Nobody yet"], ...S.users.filter(x => x.active && x.role !== "client" && x.id !== id).map(x => [x.id, x.name])], hint: "In every project, with the repeating ones." }]] : [])],
     save: async v => {
       if (u) { const r = await api("PATCH", "/users/" + id, v); await loadMe(); await refresh(); return r.token && (() => showLink(v.name, r.token, !u.joined)); }
       const r = await api("POST", "/users", v);
@@ -88,6 +89,8 @@ export function userForm(id) {
   });
   const role = $("#form [name=role]"), set = $("#form fieldset"), sync = () => { if (set) set.hidden = role.value !== "client"; };
   role.addEventListener("change", sync); sync();
+  const on = $("#form [name=active]"), heir = $("#form [name=hand_to]")?.closest("label"), leave = () => { heir.hidden = on.checked; };
+  if (heir) { on.addEventListener("change", leave); leave(); }
   if (u?.active) {
     const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = u.joined ? "New password link" : "New invitation link";
     b.addEventListener("click", async () => { try { const r = await api("POST", `/users/${id}/link`, {}); $("#form").close(); showLink(u.name, r.token, !u.joined); } catch (e) { toast(e.message, true); } });
@@ -182,8 +185,8 @@ export function openTask(number) {
     form.addEventListener("submit", e => e.preventDefault());
     setTimeout(grow);
     // each field saves by itself, so two people editing different fields never undo each other
-    form.addEventListener("change", async e => {
-      const el = e.target, name = el.name, old = current(); let v = el.type === "checkbox" ? el.checked : el.value;
+    const put = async el => {
+      const name = el.name, old = current(); if (!old) return; let v = el.type === "checkbox" ? el.checked : el.value;
       const back = () => { if (el.type === "checkbox") el.checked = !!old[name]; else el.value = name === "estimate_minutes" ? (old[name] ? hours(old[name]) : "") : old[name] ?? ""; };
       try {
         if (name === "estimate_minutes") { v = readHours(v); el.value = v ? hours(v) : ""; }
@@ -192,7 +195,13 @@ export function openTask(number) {
         if (r.next) { form.repeat.value = ""; toast(`Done. The next one is due ${due(r.next.due_date)}.`); }
         if (name === "client_visible" && $("#panel").dataset.id === t.id) drawComments("tasks", current());
       } catch (x) { saved.textContent = ""; back(); if (name === "title") grow(); toast(x.message, true); }
-    });
+    };
+    // one after another, so a due date is in place before the "Repeats" that needs it
+    let line = Promise.resolve(); const save = el => { line = line.then(() => put(el)); };
+    // typing 2026 passes through the years 0002, 0020 and 0202, so a date is saved when the typing stops
+    let wait = 0; const now = el => { clearTimeout(wait); wait = 0; save(el); };
+    form.addEventListener("change", ({ target }) => { if (target.type !== "date") return save(target); clearTimeout(wait); wait = setTimeout(now, 900, target); });
+    form.addEventListener("focusout", ({ target }) => { if (wait && target.type === "date") now(target); });
   }
   const again = async (work, draw) => { try { await work(); await refresh(); if (box.dataset.id === t.id && current()) draw(); } catch (e) { toast(e.message, true); } };
 

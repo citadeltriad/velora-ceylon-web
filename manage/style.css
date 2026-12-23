@@ -2,12 +2,13 @@
 :root{color-scheme:light;
   --ground:#f3f5f4;--panel:#fff;--sunk:#e9edeb;--line:#d5dbd8;--ink:#17201d;--soft:#56625d;--accent:#7a5615;--fill:#7a5615;--onfill:#fff;
   --tea:#22704a;--tea-bg:#d9ebe1;--rail:#1f5f93;--rail-bg:#dbe8f3;--red:#a93226;--red-bg:#f7e1de;--amber:#80540a;--amber-bg:#f6e8c9;--hair:#7f8a85;--gl:260px;--r:6px}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+/* dark colours are for screens only: a printed page is always light */
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
   --ground:#11151b;--panel:#1a2029;--sunk:#0c1015;--line:#303844;--ink:#f1ece2;--soft:#aaafb6;--accent:#e2bf78;--fill:#d9b46a;--onfill:#1a1408;
   --tea:#7dc9a0;--tea-bg:#1c3a2c;--rail:#8bbbe6;--rail-bg:#1d3448;--red:#f29a8d;--red-bg:#46231f;--amber:#ebc274;--amber-bg:#40320f;--hair:#7b8694}}
-:root[data-theme=dark]{color-scheme:dark;
+@media screen{:root[data-theme=dark]{color-scheme:dark;
   --ground:#11151b;--panel:#1a2029;--sunk:#0c1015;--line:#303844;--ink:#f1ece2;--soft:#aaafb6;--accent:#e2bf78;--fill:#d9b46a;--onfill:#1a1408;
-  --tea:#7dc9a0;--tea-bg:#1c3a2c;--rail:#8bbbe6;--rail-bg:#1d3448;--red:#f29a8d;--red-bg:#46231f;--amber:#ebc274;--amber-bg:#40320f;--hair:#7b8694}
+  --tea:#7dc9a0;--tea-bg:#1c3a2c;--rail:#8bbbe6;--rail-bg:#1d3448;--red:#f29a8d;--red-bg:#46231f;--amber:#ebc274;--amber-bg:#40320f;--hair:#7b8694}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--ground);color:var(--ink);font:400 17px/1.45 "Alegreya Sans","Noto Sans Sinhala",Candara,"Gill Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums}

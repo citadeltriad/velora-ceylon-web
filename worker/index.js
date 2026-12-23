@@ -95,17 +95,18 @@ const forClient = p => ({ id: p.id, name: p.client_title || "Your project", summ
 
 async function bootstrap(db, user, own) {
   const client = user.role === "client";
-  const [projects, users, links] = await db.batch([
+  const [projects, users, links, office] = await db.batch([
     client
       ? db.prepare(`SELECT p.* FROM projects p JOIN project_clients c ON c.project_id = p.id WHERE c.user_id = ? AND p.archived = 0 ORDER BY p.created_at`).bind(user.id)
       : db.prepare(`SELECT * FROM projects ORDER BY archived, created_at`),
     db.prepare(`SELECT id, name, title, role, active, email, pass_hash IS NOT NULL AS joined FROM users ORDER BY name`),
     db.prepare(`SELECT project_id, user_id FROM project_clients`),
+    db.prepare(`SELECT rev FROM office`),
   ]);
   const mine = new Set(projects.results.map(p => p.id));
   const near = new Set(links.results.filter(l => mine.has(l.project_id)).map(l => l.user_id));
   return {
-    user, own,
+    user, own, rev: office.results[0].rev,
     projects: client ? projects.results.map(forClient) : projects.results,
     // clients see names only, and only of the team and of people on their own projects
     users: client
@@ -129,7 +130,8 @@ async function projectData(db, user, id) {
     comment_counts: all(`SELECT parent_type, parent_id, COUNT(*) AS n FROM comments WHERE project_id = ? ${shared} GROUP BY parent_type, parent_id`),
   };
   if (!client) {
-    q.deps = all(`SELECT d.* FROM task_deps d JOIN tasks t ON t.id = d.task_id WHERE t.project_id = ?`);
+    // CROSS JOIN makes SQLite start from the few links, not from every task
+    q.deps = all(`SELECT d.* FROM task_deps d CROSS JOIN tasks t ON t.id = d.task_id WHERE t.project_id = ?`);
     q.risks = all(`SELECT * FROM risks WHERE project_id = ? ORDER BY status = 'closed', likelihood * impact DESC, created_at`);
     q.time_entries = all(`SELECT * FROM time_entries WHERE project_id = ? ORDER BY date DESC, created_at DESC`);
     q.activity = all(`SELECT id, user_id, summary, created_at FROM activity WHERE project_id = ? ORDER BY id DESC LIMIT 60`);
@@ -269,6 +271,7 @@ async function answerDecision(db, user, id, body) {
 /* ---- addresses ---- */
 const ROUTES = [
   ["GET", "/me", async ({ request, db, user, own }) => ({ body: await bootstrap(db, user, own), headers: await auth.renewSession(request, db) })],
+  ["GET", "/rev", ({ db }) => db.prepare(`SELECT rev FROM office`).first()],
   ["GET", "/mine", ({ db, user }) => myWork(db, user)],
   ["POST", "/password", ({ db, user, body }) => auth.changePassword(db, user, body)],
 
@@ -405,7 +408,9 @@ async function handle(request, env) {
     const hit = m === method && pattern.exec(path);
     if (!hit) continue;
     const r = await run({ request, db, user, body, own: auth.isOwn(env), ...hit.groups });
-    return r?.body ? send(r.body, 200, r.headers) : send(r);
+    // after the change is saved, so a page that sees the new number also finds the new data
+    const news = method === "GET" ? {} : { "X-Office-Rev": String((await db.prepare(auth.BUMP + " RETURNING rev").first()).rev) };
+    return r?.body ? send(r.body, 200, { ...news, ...r.headers }) : send(r, 200, news);
   }
   fail(404, "Not found.");
 }

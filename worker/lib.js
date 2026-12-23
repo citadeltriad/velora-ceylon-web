@@ -39,6 +39,7 @@ export const date = (v, label) => {
   if (v == null || v === "") return null;
   const d = new Date(v + "T00:00:00Z");
   if (!/^\d{4}-\d\d-\d\d$/.test(v) || isNaN(d) || d.toISOString().slice(0, 10) !== v) fail(400, `${label} is not a valid date.`);
+  if (v < "2000" || v >= "2101") fail(400, `${label} needs a year between 2000 and 2100.`); // 0026 would stretch the timeline over 2,000 years
   return v;
 };
 export const whole = (min, max, optional) => (v, label) => {

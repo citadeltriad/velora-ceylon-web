@@ -4,7 +4,7 @@ import { S, can, isClient, STATUS, PRIORITY, REPEAT, HEALTH, ROLES, LEVEL, RISK_
 export const F = { q: "", who: "", stage: "", priority: "", only: "", mode: localStorage.getItem("office-tasks") || (innerWidth < 860 ? "list" : "board"), zoom: localStorage.getItem("office-zoom") || "week", month: null, clientReport: false };
 
 const signal = s => html`<i class="sig ${s}" aria-hidden="true"></i>`;
-const initials = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+const initials = n => n.split(/\s+/).map(w => [...w][0]).slice(0, 2).join("").toUpperCase();
 export const face = id => id ? html`<span class="face" title="${nameOf(id)}">${initials(nameOf(id))}</span>` : "";
 const dueTag = t => t.due_date && html`<span class="due ${isLate(t) ? "late" : ""}">${t.status === "done" ? dShort(t.due_date) : due(t.due_date)}</span>`;
 const head = (title, note, ...actions) => html`<div class="head"><div><h1>${title}</h1>${note && html`<p class="soft">${note}</p>`}</div><div class="actions">${actions}</div></div>`;

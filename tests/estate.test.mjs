@@ -11,7 +11,7 @@ const get = p => fetch(srv.base + p, { redirect: "manual" });
 async function call(method, path, body) {
   const r = await fetch(srv.base + "/manage/api" + path, { method, headers: { Origin: srv.base, Cookie: cookie, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   const set = r.headers.get("set-cookie"); if (set) cookie = set.split(";")[0];
-  return { status: r.status, body: await r.json() };
+  return { status: r.status, body: await r.json(), rev: Number(r.headers.get("x-office-rev")) };
 }
 
 test("it opens with its own first project and nothing from the launch plan", async () => {
@@ -33,7 +33,7 @@ test("staff can be added, client accounts cannot", async () => {
 
 test("only the office is served, never the public site", async () => {
   const r = await get("/"); assert.equal(r.status, 302); assert.equal(new URL(r.headers.get("location")).pathname, "/manage/");
-  for (const p of ["/index.html", "/index", "/villa-3d/", "/img/share.jpg", "/favicon.svg", "/README.md", "/worker/seed.js", "/estate/wrangler.jsonc", "/manage/..%2findex.html", "/manage/%2e%2e/index.html", "//index.html"]) assert.equal((await get(p)).status, 404, p);
+  for (const p of ["/index.html", "/index", "/villa-3d/", "/img/share.jpg", "/favicon.svg", "/README.md", "/worker/seed.js", "/estate/wrangler.jsonc", "/manage/..%2findex.html", "/manage/%2e%2e/index.html", "//index.html", "/villa-3d/villa.bundle.js", "/manage/..%2fvilla-3d/villa.bundle.js", "/manage/%2e%2e%2fvilla-3d%2fvilla.bundle.js", "/manage/..%5cvilla-3d%5cvilla.bundle.js", "/estate/x.js", "/favicon-32.png", "/apple-touch-icon.png"]) assert.equal((await get(p)).status, 404, p);
   const page = await get("/manage/"); assert.equal(page.status, 200);
   assert.match(page.headers.get("content-security-policy"), /script-src 'self'/); assert.match(page.headers.get("x-robots-tag"), /noindex/);
   assert.equal((await get("/img/dawn.webp")).status, 200);
@@ -82,4 +82,41 @@ test("my work, and correcting an email", async () => {
   cookie = owner;
   const again = await call("PATCH", "/users/" + a.id, { email: "third@example.com" }); assert.equal(again.status, 200);
   cookie = ""; assert.equal((await call("POST", "/signin", { email: "mine@example.com", key })).status, 401); cookie = owner;
+});
+
+test("open pages can ask cheaply whether anything changed", async () => {
+  const me = (await call("GET", "/me")).body, pid = me.projects[0].id, rev = async () => (await call("GET", "/rev")).body.rev, first = await rev();
+  assert.ok(first > 0); assert.equal(me.rev, first); assert.equal(await rev(), first);
+  const made = await call("POST", `/projects/${pid}/tasks`, { title: "Sweep" });
+  assert.equal(made.rev, first + 1); assert.equal(await rev(), first + 1);
+  assert.equal((await call("POST", `/projects/${pid}/tasks`, { title: "" })).status, 400); assert.equal(await rev(), first + 1); // nothing was saved
+  const { token } = (await call("POST", "/users", { name: "R", email: "r@example.com", role: "member" })).body, before = await rev(), owner = cookie;
+  await call("POST", "/invite/accept", { token, key }); cookie = owner; assert.equal(await rev(), before + 1); // someone joined
+  cookie = ""; assert.equal((await call("GET", "/rev")).status, 401); cookie = owner;
+});
+
+test("removing someone hands their open work over", async () => {
+  const me = (await call("GET", "/me")).body, pid = me.projects[0].id, load = async () => (await call("GET", "/projects/" + pid)).body.tasks;
+  const id = me.users.find(u => u.email === "r@example.com").id, other = me.users.find(u => u.email === "third@example.com").id, add = async b => (await call("POST", `/projects/${pid}/tasks`, { assignee_id: id, ...b })).body.id;
+  const open = await add({ title: "Water the tea", repeat: "daily", due_date: "2099-01-01" }), done = await add({ title: "Old job", status: "done" });
+  assert.equal((await call("PATCH", "/users/" + id, { active: false, hand_to: id })).status, 400);
+  assert.equal((await call("PATCH", "/users/" + id, { active: false, hand_to: "nobody-here" })).status, 400);
+  assert.equal((await load()).find(t => t.id === open).assignee_id, id); // a refused change moves nothing
+  assert.equal((await call("PATCH", "/users/" + id, { active: false, hand_to: other })).status, 200);
+  let t = await load(); assert.equal(t.find(x => x.id === open).assignee_id, other); assert.equal(t.find(x => x.id === done).assignee_id, id);
+  await call("PATCH", "/users/" + id, { active: true }); await call("PATCH", "/tasks/" + open, { assignee_id: id });
+  await call("PATCH", "/users/" + id, { active: false }); t = await load(); assert.equal(t.find(x => x.id === open).assignee_id, null);
+});
+
+test("a new password cancels links that were sent before it", async () => {
+  const me = (await call("GET", "/me")).body, { token } = (await call("POST", `/users/${me.user.id}/link`, {})).body;
+  assert.equal((await call("POST", "/invite", { token })).status, 200);
+  assert.equal((await call("POST", "/password", { current: key, key })).status, 200);
+  assert.equal((await call("POST", "/invite", { token })).status, 404);
+});
+
+test("a mistyped year is refused", async () => {
+  const pid = (await call("GET", "/me")).body.projects[0].id;
+  for (const d of ["0026-12-31", "1999-12-31", "2101-01-01", "9999-12-31", "2026-02-30"]) assert.equal((await call("POST", `/projects/${pid}/tasks`, { title: "x", due_date: d })).status, 400, d);
+  for (const d of ["2000-01-01", "2100-12-31", "2028-02-29"]) assert.equal((await call("POST", `/projects/${pid}/tasks`, { title: "x", due_date: d })).status, 200, d);
 });

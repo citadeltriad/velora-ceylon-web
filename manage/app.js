@@ -1,4 +1,4 @@
-import { html, $, fill, api, toast, today, due } from "./lib.js";
+import { html, $, fill, api, live, toast, today, due } from "./lib.js";
 import { showDoor } from "./auth.js";
 import { S, can, isClient, loadMe, checkMe, loadProject, loadMine, busy, STATUS, PRIORITY, word, nameOf, stage, isLate } from "./store.js";
 import { VIEWS, F, taskResults, pick, reportText, face } from "./views.js";
@@ -33,7 +33,7 @@ function shell() {
   const link = k => html`<a href="#/${S.pid}/${k}" ${S.view === k ? html`aria-current="page"` : ""}>${VIEWS[k][0]}${k === "tasks" && S.d && !isClient() && S.d.tasks.some(isLate) ? html` <span class="count" title="Late tasks">${S.d.tasks.filter(isLate).length}</span>` : ""}</a>`;
   const show = list => list.filter(k => can(VIEWS[k][2])).map(link), live = S.projects.filter(p => !p.archived), old = S.projects.filter(p => p.archived);
   return html`<a class="skip" href="#main">Skip to the page</a>
-  <div class="bar"><button class="menu" aria-expanded="false" aria-controls="side">Menu</button><span class="mark">Estate Office</span></div>
+  <header class="bar"><button class="menu" aria-expanded="false" aria-controls="side">Menu</button><span class="mark">Estate Office</span></header>
   <nav id="side" aria-label="Main"><p class="mark">Estate Office</p>
     ${S.projects.length > 1 || can("manager") ? html`<label class="switch"><span class="sr">Project</span><select id="switch">${live.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}${old.length > 0 && html`<optgroup label="Archived">${old.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}</optgroup>`}${can("manager") && html`<option value="new">Add a project…</option>`}</select></label>` : ""}
     <div class="links">${show(["mine", "overview", "tasks", "timeline", "calendar"])}</div><div class="links">${show(["decisions", "documents", "risks", "money"])}</div><div class="links">${show(["report", "people"])}</div>
@@ -71,8 +71,8 @@ async function route() {
   const moved = pid !== S.pid, turned = moved || view !== S.view;
   if (moved) { S.d = null; Object.assign(F, { q: "", who: "", stage: "", priority: "", only: "", month: null }); }
   S.pid = pid; S.view = view; localStorage.setItem("office-project", pid);
-  if (moved || !S.d) { await loadProject(); if (S.pid !== pid || !S.d) return; }
-  if (view === "mine" && turned) { await loadMine(); if (S.view !== "mine" || S.pid !== pid) return; }
+  await Promise.all([(moved || !S.d) && loadProject(), view === "mine" && turned && loadMine()]);
+  if (S.pid !== pid || S.view !== view || !S.d) return; // someone moved on while this was loading
   if (turned || !$("#main")) { $("#side")?.classList.remove("open"); draw(); scrollTo(0, 0); }
   const panel = $("#panel");
   if (item && /^\d+$/.test(item)) { if (!openTask(+item)) { toast("That task was deleted or is not shared with you.", true); leaveItem(); } }
@@ -166,11 +166,21 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---- pick up other people's changes, but never while someone is typing ---- */
-const poll = async () => { if (document.hidden || !S.d || busy() || held) return; try { const news = await Promise.all([checkMe(), loadProject(), S.view === "mine" && loadMine()]); if (news.some(Boolean) && !busy() && !held) draw(); } catch (e) { if (e.status === 401) location.reload(); if (e.status === 404) { await loadMe(); S.pid = null; route(); } } };
-setInterval(poll, 45000); document.addEventListener("visibilitychange", poll);
+let day = today(); // a page left open overnight has to move to the new day
+const poll = async () => {
+  if (document.hidden || !S.d || busy() || held) return;
+  try {
+    const { rev } = await api("GET", "/rev"), dawn = day !== today();
+    if (rev === live.rev && !dawn) return;
+    const news = await Promise.all([checkMe(), loadProject(), S.view === "mine" && loadMine()]);
+    live.rev = rev; // read before the data, so a change in between is picked up next time
+    if ((dawn || news.some(Boolean)) && !busy() && !held) { day = today(); draw(); }
+  } catch (e) { if (e.status === 401) location.reload(); if (e.status === 404) { await loadMe(); S.pid = null; route(); } }
+};
+setInterval(poll, 30000); document.addEventListener("visibilitychange", poll);
 
 addEventListener("hashchange", safely(route));
 safely(async () => {
   if (/^#\/(invite|setup)\//.test(location.hash)) return showDoor();
-  await loadMe(); await route();
+  await loadMe(); live.rev = S.rev; await route();
 })();

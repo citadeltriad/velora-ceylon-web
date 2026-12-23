@@ -8,12 +8,17 @@ export const fill = (el, content) => { if (el) el.innerHTML = show(content); };
 
 /* ---- talking to the server ---- */
 export class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
+/** The number of the last change this page has loaded. The server counts every change (see poll in app.js). */
+export const live = { rev: 0 };
 export async function api(method, path, body) {
   let res;
   try {
     res = await fetch("api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  } catch { throw new ApiError("No connection. Check your internet and try again.", 0); }
+  } catch { live.rev = 0; throw new ApiError("No connection. Check your internet and try again.", 0); }
   const data = await res.json().catch(() => null);
+  if (!res.ok || !data) live.rev = 0; // the page may be out of date, so the next check loads everything
+  const rev = Number(res.headers.get("X-Office-Rev"));
+  if (rev && rev === live.rev + 1) live.rev = rev; // only our own change happened, and the caller loads that itself
   if (!res.ok || !data) throw new ApiError(data?.error || "The server did not answer properly. Try again in a minute.", res.status);
   return data;
 }

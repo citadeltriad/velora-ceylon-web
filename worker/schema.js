@@ -109,6 +109,14 @@ export const MIGRATIONS = [
     `ALTER TABLE tasks ADD COLUMN repeat_day INTEGER`,
     `ALTER TABLE tasks ADD COLUMN routine INTEGER NOT NULL DEFAULT 0`,
   ],
+  [
+    // One number that goes up with every change, so open pages can ask "anything new?" without reading the project again.
+    `CREATE TABLE office (id INTEGER PRIMARY KEY CHECK (id = 1), rev INTEGER NOT NULL)`,
+    `INSERT INTO office (id, rev) VALUES (1, 1)`,
+    // comments are only counted when a project loads, and this index holds all that the count needs
+    `DROP INDEX comments_project`,
+    `CREATE INDEX comments_project ON comments(project_id, parent_type, parent_id, client_visible)`,
+  ],
 ];
 
 let ready = false; // only ever flips to true once the database is known to be current
