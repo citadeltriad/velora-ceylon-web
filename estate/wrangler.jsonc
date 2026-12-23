@@ -1,0 +1,18 @@
+// The estate's own office: the same program as /manage, with a separate address, database and accounts.
+// Cloudflare dashboard: Workers & Pages > estate-office, connected to this repository with root directory "/estate".
+{
+  "name": "estate-office",
+  "compatibility_date": "2025-11-01",
+  "main": "../worker/index.js",
+  // every request goes through the Worker, which serves the office and nothing else from this repository
+  "assets": { "directory": "..", "binding": "ASSETS", "html_handling": "auto-trailing-slash", "run_worker_first": true },
+  // created on the first deploy, like the other one
+  "d1_databases": [{ "binding": "DB", "database_name": "estate-office" }],
+  "vars": {
+    "SPACE": "estate",
+    // SHA-256 of the one-time setup code. The code itself is not in this repository.
+    "SETUP_CODE_HASH": "a230915e4df68a5532d7dbb9ed8d78ff7a59af6281ddd7920959163a0cd3078a"
+  },
+  "observability": { "enabled": true },
+  "previews": {}
+}

@@ -45,6 +45,7 @@ test("invitations make accounts, and work once", async () => {
     await who.no(404, "POST", "/invite/accept", { token, key: key("again") });
     assert.equal((await who.ok("GET", "/me")).user.role, role);
   }
+  assert.equal((await owner.call("GET", "/me")).set, null); // a fresh sign-in is not rewritten on every visit
   await owner.no(409, "POST", "/users", { name: "Twin", email: "member@example.com", role: "member" });
 });
 
@@ -134,5 +135,6 @@ test("the public site still works and private files are not served", async () =>
   const get = p => fetch(srv.base + p, { redirect: "manual" });
   assert.equal((await get("/")).status, 200); assert.equal((await get("/villa-3d/")).status, 200); assert.equal((await get("/nope")).status, 404);
   for (const p of ["/worker/index.js", "/worker/seed", "/wrangler.jsonc", "/tests/api.test.mjs", "/README.md"]) assert.equal((await get(p)).status, 404, p);
+  assert.equal((await (await get("/manage/manifest.webmanifest")).json()).start_url, "/manage/");
   const r = await get("/manage/"); assert.equal(r.status, 200); assert.match(r.headers.get("content-security-policy"), /script-src 'self'/); assert.match(r.headers.get("x-robots-tag"), /noindex/);
 });

@@ -1,8 +1,11 @@
 import { fail, uid, now, randomToken, sha256, sameText, hashKey, checkKey, cleanEmail, str, oneOf, flag, date } from "./lib.js";
-import { seedLaunchPlan } from "./seed.js";
+import { seedLaunchPlan, seedEstate } from "./seed.js";
+
+/** The estate's own office (estate/wrangler.jsonc): separate database, no client accounts, and nothing from the launch plan. */
+export const isOwn = env => env.SPACE === "estate";
 
 const COOKIE = "__Secure-estate_office";
-const SESSION_DAYS = 14, INVITE_DAYS = 7;
+const SESSION_DAYS = 60, INVITE_DAYS = 7;
 const inDays = n => new Date(Date.now() + n * 864e5).toISOString();
 const cookie = (value, maxAge) => `${COOKIE}=${value}; Path=/manage; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
@@ -22,6 +25,15 @@ export async function currentUser(request, db) {
   if (!token) return null;
   return db.prepare(`SELECT u.id, u.email, u.name, u.title, u.role FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`).bind(await sha256(token), now()).first();
+}
+
+/** Called when the app opens: people who keep using it stay signed in, and a forgotten device drops out after 60 days. */
+export async function renewSession(request, db) {
+  const token = readToken(request);
+  // at most one write a day per device
+  const done = await db.prepare(`UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at < ?`)
+    .bind(inDays(SESSION_DAYS), await sha256(token), inDays(SESSION_DAYS - 1)).run();
+  return done.meta.changes ? { "Set-Cookie": cookie(token, SESSION_DAYS * 86400) } : {};
 }
 
 export async function signOut(request, db) {
@@ -58,20 +70,20 @@ export async function signIn(request, db, body) {
   return { body: { ok: true }, headers: await startSession(db, u.id) };
 }
 
-/* ---- first run: the setup link creates the owner account and loads the launch plan ---- */
+/* ---- first run: the setup link creates the owner account and loads the first project ---- */
 export const needsSetup = async db => !(await db.prepare(`SELECT 1 FROM users LIMIT 1`).first());
 
 export async function setUp(db, env, body) {
   if (!(await needsSetup(db))) fail(409, "This office is already set up. Sign in instead.");
   if (!env.SETUP_CODE_HASH || !sameText(await sha256(String(body.code ?? "")), env.SETUP_CODE_HASH)) fail(403, "This setup link is not valid.");
   const email = cleanEmail(body.email), name = str(80, true)(body.name, "Name"), key = checkKey(body.key);
-  const start = date(body.start_date, "Start date") || fail(400, "Choose the day week one starts.");
+  const own = isOwn(env), start = own || date(body.start_date, "Start date") || fail(400, "Choose the day week one starts.");
   const id = uid(), salt = randomToken();
   const made = await db.prepare(`INSERT INTO users (id, email, name, title, role, pass_salt, pass_hash, created_at)
     SELECT ?, ?, ?, ?, 'owner', ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users)`)
     .bind(id, email, name, str(80)(body.title, "Job title"), salt, await hashKey(key, salt), now()).run();
   if (!made.meta.changes) fail(409, "This office is already set up. Sign in instead.");
-  await seedLaunchPlan(db, id, start);
+  await (own ? seedEstate(db, id, str(120)(body.project, "First project") || "Estate work") : seedLaunchPlan(db, id, start));
   return { body: { ok: true }, headers: await startSession(db, id) };
 }
 
@@ -121,7 +133,7 @@ export async function changePassword(db, user, body) {
 }
 
 /* ---- team accounts (owners only) ---- */
-const ROLE = oneOf("owner", "manager", "member", "client");
+const ROLE = oneOf("owner", "manager", "member", "client"), OWN_ROLE = oneOf("owner", "manager", "member");
 
 async function setClientProjects(db, userId, role, ids) {
   const list = role === "client" && Array.isArray(ids) ? [...new Set(ids.map(String))].slice(0, 100) : [];
@@ -131,8 +143,8 @@ async function setClientProjects(db, userId, role, ids) {
   ]);
 }
 
-export async function addUser(db, me, body) {
-  const email = cleanEmail(body.email), role = ROLE(body.role, "Role"), id = uid();
+export async function addUser(db, me, body, own) {
+  const email = cleanEmail(body.email), role = (own ? OWN_ROLE : ROLE)(body.role, "Role"), id = uid();
   const made = await db.prepare(`INSERT INTO users (id, email, name, title, role, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`)
     .bind(id, email, str(80, true)(body.name, "Name"), str(80)(body.title, "Job title"), role, now()).run();
   if (!made.meta.changes) fail(409, "Someone with that email already has an account.");
@@ -140,12 +152,12 @@ export async function addUser(db, me, body) {
   return { body: { id, token: await makeInvite(db, id) } };
 }
 
-export async function updateUser(db, me, id, body) {
+export async function updateUser(db, me, id, body, own) {
   const u = await db.prepare(`SELECT * FROM users WHERE id = ?`).bind(id).first() || fail(404, "That person no longer has an account.");
   const next = {
     name: "name" in body ? str(80, true)(body.name, "Name") : u.name,
     title: "title" in body ? str(80)(body.title, "Job title") : u.title,
-    role: "role" in body ? ROLE(body.role, "Role") : u.role,
+    role: "role" in body ? (own ? OWN_ROLE : ROLE)(body.role, "Role") : u.role,
     active: "active" in body ? flag(body.active) : u.active,
   };
   // one statement, so two owners removing each other at the same moment cannot leave the office without one

@@ -1,4 +1,5 @@
 import { html, $, fill, toast } from "./lib.js";
+import { S } from "./store.js";
 
 const control = (f, v) => {
   const [name, label, type = "text", o = {}] = f, val = v[name] ?? o.value ?? "";
@@ -15,6 +16,7 @@ const control = (f, v) => {
 /** One dialog for every form. `save` gets the values; if it throws, the message shows and nothing is lost. */
 export function openForm({ title, intro, fields = [], values = {}, button, save, remove, done }) {
   const box = $("#form");
+  if (S.own) fields = fields.filter(f => !["client_visible", "client_title", "project_ids", "template"].includes(f[0]));
   fill(box, html`<form novalidate><header><h2>${title}</h2><button type="button" class="x" data-close aria-label="Close">×</button></header>
     ${intro && html`<p class="soft">${intro}</p>`}<div class="fields">${fields.map(f => control(f, values))}</div>
     <p class="error" role="alert"></p>
