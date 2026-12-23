@@ -1,12 +1,13 @@
 import { api, today, $ } from "./lib.js";
 
-export const S = { me: null, projects: [], users: [], project_clients: [], pid: null, d: null, view: "overview", item: null };
+export const S = { me: null, projects: [], users: [], project_clients: [], pid: null, d: null, view: "overview", item: null, mine: [] };
 const RANK = { client: 0, member: 1, manager: 2, owner: 3 };
 export const can = role => RANK[S.me.role] >= RANK[role];
 export const isClient = () => S.me.role === "client";
 
 export const STATUS = [["backlog", "Later"], ["todo", "To do"], ["doing", "In progress"], ["review", "In review"], ["done", "Done"]];
 export const PRIORITY = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"]];
+export const REPEAT = [["", "Does not repeat"], ["daily", "Every day"], ["weekdays", "Monday to Friday"], ["weekly", "Every week"], ["monthly", "Every month"]];
 export const HEALTH = [["on_track", "On track"], ["at_risk", "At risk"], ["off_track", "Off track"]];
 export const PROJECT_STATUS = [["planning", "Planning"], ["active", "Active"], ["on_hold", "On hold"], ["complete", "Complete"]];
 export const ROLES = [["owner", "Owner"], ["manager", "Manager"], ["member", "Member"], ["client", "Client"]];
@@ -34,6 +35,19 @@ export async function loadMe() { Object.assign(S, await api("GET", "/me")); S.me
     ROLES.splice(0, ROLES.length, ["owner", "Owner"], ["manager", "Manager"], ["member", "Staff"]);
     DOC_KIND.splice(0, DOC_KIND.length, ["brief", "Plans"], ["contract", "Contracts and quotes"], ["content", "Photos and text"], ["design", "Drawings"], ["build", "Building and repairs"], ["other", "Other"]);
   }
+}
+let lastMe = "";
+/** Picks up new colleagues and projects. Returns true when something changed. */
+export async function checkMe() {
+  await loadMe();
+  const text = JSON.stringify([S.users, S.projects, S.project_clients]), changed = !!lastMe && text !== lastMe;
+  lastMe = text;
+  return changed;
+}
+export async function loadMine() {
+  const mine = await api("GET", "/mine"), changed = JSON.stringify(mine) !== JSON.stringify(S.mine);
+  S.mine = mine;
+  return changed;
 }
 let last = "", asked = 0;
 /** Loads the open project. Returns true when something changed. */

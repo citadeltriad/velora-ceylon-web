@@ -1,6 +1,6 @@
-import { html, $, fill, api, toast, today } from "./lib.js";
+import { html, $, fill, api, toast, today, due } from "./lib.js";
 import { showDoor } from "./auth.js";
-import { S, can, isClient, loadMe, loadProject, busy, STATUS, PRIORITY, word, nameOf, stage, isLate } from "./store.js";
+import { S, can, isClient, loadMe, checkMe, loadProject, loadMine, busy, STATUS, PRIORITY, word, nameOf, stage, isLate } from "./store.js";
 import { VIEWS, F, taskResults, pick, reportText, face } from "./views.js";
 import { onRefresh, itemForm, projectForm, userForm, passwordForm, installHelp, openDecision, openTask, newTask } from "./dialogs.js";
 
@@ -16,7 +16,18 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt
 async function install() { if (!installPrompt) return installHelp(); const p = installPrompt; installPrompt = null; await p.prompt(); }
 
 /* ---- addresses look like #/project/view/task ---- */
-const go = (view, item) => { location.hash = `#/${S.pid}/${view}${item ? "/" + item : ""}`; };
+let pushed = false; // an open task added a step to the browser's history
+function openItem(number, pid = S.pid) {
+  const to = `#/${pid}/${S.view}/${number}`;
+  if ($("#panel").open) { history.replaceState(null, "", to); return route(); }
+  pushed = true; location.hash = to;
+}
+/** Steps back out of a task, so the Back button never opens a closed task again. */
+function leaveItem() {
+  if (!location.hash.split("/")[3]) return;
+  if (pushed) { pushed = false; return history.back(); }
+  history.replaceState(null, "", `#/${S.pid}/${S.view}`);
+}
 
 function shell() {
   const link = k => html`<a href="#/${S.pid}/${k}" ${S.view === k ? html`aria-current="page"` : ""}>${VIEWS[k][0]}${k === "tasks" && S.d && !isClient() && S.d.tasks.some(isLate) ? html` <span class="count" title="Late tasks">${S.d.tasks.filter(isLate).length}</span>` : ""}</a>`;
@@ -25,8 +36,8 @@ function shell() {
   <div class="bar"><button class="menu" aria-expanded="false" aria-controls="side">Menu</button><span class="mark">Estate Office</span></div>
   <nav id="side" aria-label="Main"><p class="mark">Estate Office</p>
     ${S.projects.length > 1 || can("manager") ? html`<label class="switch"><span class="sr">Project</span><select id="switch">${live.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}${old.length > 0 && html`<optgroup label="Archived">${old.map(p => html`<option value="${p.id}" ${p.id === S.pid ? html`selected` : ""}>${p.name}</option>`)}</optgroup>`}${can("manager") && html`<option value="new">Add a project…</option>`}</select></label>` : ""}
-    <div class="links">${show(["overview", "tasks", "timeline", "calendar"])}</div><div class="links">${show(["decisions", "documents", "risks", "money"])}</div><div class="links">${show(["report", "people"])}</div>
-    <div class="me"><p>${face(S.me.id)}<span>${S.me.name}</span></p><button data-act="theme">${isDark() ? "Light colours" : "Dark colours"}</button>${installed ? "" : html`<button data-act="install">Add to home screen</button>`}<button data-act="password">Change password</button><button data-act="signout">Sign out</button></div></nav>
+    <div class="links">${show(["mine", "overview", "tasks", "timeline", "calendar"])}</div><div class="links">${show(["decisions", "documents", "risks", "money"])}</div><div class="links">${show(["report", "people"])}</div>
+    <div class="me"><p>${face(S.me.id)}<span>${S.me.name}</span></p><button data-act="theme">${isDark() ? "Light colours" : "Dark colours"}</button>${installed ? "" : html`<button data-act="install">Add to home screen</button>`}<button data-act="password">Email and password</button><button data-act="signout">Sign out</button></div></nav>
   <main id="main" tabindex="-1"></main>`;
 }
 
@@ -41,8 +52,11 @@ function draw() {
   const ng = $(".gantt");
   if (ng) keepG ? ng.scrollTo(...keepG) : ng.scrollTo(Math.max(0, parseInt($(".gnow")?.style.left.match(/\+ (\d+)/)?.[1] || 0) - Math.min(120, ng.clientWidth / 12)), 0);
 }
-async function refresh() { await loadProject(); if (S.d) draw(); }
+async function refresh() { await Promise.all([loadProject(), S.view === "mine" && loadMine()]); if (S.d) draw(); }
 onRefresh(refresh);
+
+// staff of the estate start with their own jobs
+const home = () => (S.own && S.me.role === "member" ? "mine" : "overview");
 
 async function route() {
   let [, pid, view, item] = location.hash.split("/");
@@ -50,18 +64,19 @@ async function route() {
   if (!S.me) return; // signing in or out: the page is about to reload
   if (!S.projects.some(p => p.id === pid)) {
     const back = localStorage.getItem("office-project");
-    pid = (S.projects.find(p => p.id === back) || S.projects[0])?.id; view = "overview"; item = null;
+    pid = (S.projects.find(p => p.id === back) || S.projects[0])?.id; view = home(); item = null;
     if (!pid) return fill($("#app"), html`<main class="door"><div class="doorbox"><p class="mark">Estate Office</p><h1>No projects yet</h1><p class="soft">${can("manager") ? "Add the first one to begin." : "Nobody has added you to a project yet. Ask your contact at Citadel."}</p>${can("manager") && html`<button class="btn main" data-project="new">Add a project</button>`}<button class="btn" data-act="signout">Sign out</button></div></main>`);
   }
-  if (!Object.hasOwn(VIEWS, view) || !can(VIEWS[view][2])) view = "overview";
+  if (!Object.hasOwn(VIEWS, view) || !can(VIEWS[view][2])) view = home();
   const moved = pid !== S.pid, turned = moved || view !== S.view;
   if (moved) { S.d = null; Object.assign(F, { q: "", who: "", stage: "", priority: "", only: "", month: null }); }
   S.pid = pid; S.view = view; localStorage.setItem("office-project", pid);
   if (moved || !S.d) { await loadProject(); if (S.pid !== pid || !S.d) return; }
+  if (view === "mine" && turned) { await loadMine(); if (S.view !== "mine" || S.pid !== pid) return; }
   if (turned || !$("#main")) { $("#side")?.classList.remove("open"); draw(); scrollTo(0, 0); }
   const panel = $("#panel");
-  if (item && /^\d+$/.test(item)) { if (!openTask(+item)) { toast("That task was deleted or is not shared with you.", true); go(view); } }
-  else if (panel.open && panel.dataset.kind !== "decision") panel.close();
+  if (item && /^\d+$/.test(item)) { if (!openTask(+item)) { toast("That task was deleted or is not shared with you.", true); leaveItem(); } }
+  else { pushed = false; if (panel.open && panel.dataset.kind !== "decision") panel.close(); }
 }
 const safely = f => async (...a) => { try { await f(...a); } catch (e) { if (e.status === 401) return showDoor(); console.error(e); $("#main") ? toast(e.message, true) : fill($("#app"), html`<main class="door"><div class="doorbox"><p class="mark">Estate Office</p><h1>The office did not open</h1><p class="soft">${e.message}</p><button class="btn main" data-act="reload">Try again</button></div></main>`); } };
 
@@ -74,6 +89,13 @@ function csv() {
   a.download = `tasks-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+async function finish(id) {
+  const was = (S.d.tasks.find(t => t.id === id) || S.mine.find(t => t.id === id))?.status || "todo";
+  const { next } = await api("PATCH", "/tasks/" + id, { status: "done" });
+  await refresh();
+  if (next) return toast(`Done. The next one is due ${due(next.due_date)}.`);
+  toast("Marked done.", false, safely(async () => { await api("PATCH", "/tasks/" + id, { status: was }); await refresh(); }));
+}
 const ACTS = {
   csv, install, print: () => print(), reload: () => location.reload(), password: () => passwordForm(),
   "clear-filters": () => { Object.assign(F, { q: "", who: "", stage: "", priority: "", only: "" }); draw(); },
@@ -84,18 +106,19 @@ const ACTS = {
 const NEW = { milestone: "milestones", decision: "decisions", risk: "risks", document: "documents", budget: "budget_lines", cost: "costs", payment: "payments" };
 
 document.addEventListener("click", safely(async e => {
-  const el = e.target.closest("[data-act],[data-new],[data-edit],[data-task],[data-decision],[data-user],[data-project],[data-mode],[data-zoom],[data-month],[data-report],[data-close-panel],.menu,.skip");
+  const el = e.target.closest("[data-done],[data-act],[data-new],[data-edit],[data-task],[data-decision],[data-user],[data-project],[data-mode],[data-zoom],[data-month],[data-report],[data-close-panel],.menu,.skip");
   if (!el) { if ($("#side.open") && !e.target.closest("#side")) toggleMenu(false); return; }
   const d = el.dataset, panel = $("#panel");
   if (el.matches(".menu")) toggleMenu();
   else if (el.matches(".skip")) { e.preventDefault(); $("#main").focus(); }
   else if ("closePanel" in d) panel.close();
+  else if (d.done) await finish(d.done);
   else if (d.act) await ACTS[d.act]();
   else if (d.new === "task") newTask(d.status);
   else if (d.new === "person") userForm();
   else if (d.new) itemForm(NEW[d.new]);
   else if (d.edit) itemForm(...d.edit.split(":"));
-  else if (d.task) { panel.dataset.kind = "task"; go(S.view, d.task); }
+  else if (d.task) { panel.dataset.kind = "task"; openItem(d.task, d.pid); }
   else if (d.decision) { panel.dataset.kind = "decision"; openDecision(d.decision); }
   else if (d.user) userForm(d.user);
   else if (d.project) projectForm(d.project === "edit");
@@ -106,7 +129,7 @@ document.addEventListener("click", safely(async e => {
 }));
 function toggleMenu(on = !$("#side").classList.contains("open")) { $("#side").classList.toggle("open", on); $(".menu").setAttribute("aria-expanded", String(on)); }
 
-$("#panel").addEventListener("close", () => { const p = $("#panel"); p.dataset.kind = ""; p.dataset.id = ""; fill(p, ""); if (location.hash.split("/")[3]) go(S.view); });
+$("#panel").addEventListener("close", () => { const p = $("#panel"); p.dataset.kind = ""; p.dataset.id = ""; fill(p, ""); leaveItem(); });
 
 for (const type of ["input", "change"]) document.addEventListener(type, e => {
   const k = e.target.dataset?.f;
@@ -131,8 +154,8 @@ document.addEventListener("drop", safely(async e => {
   const all = S.d.tasks.filter(x => x.status === status && x.id !== id), i = before ? all.findIndex(x => x.id === before) : all.length;
   const lo = all[i - 1]?.position, hi = all[i]?.position;
   const position = lo == null && hi == null ? t.position : lo == null ? hi - 1 : hi == null ? lo + 1 : (lo + hi) / 2;
-  Object.assign(t, { status, position }); S.d.tasks.sort((a, b) => a.position - b.position || a.number - b.number); draw();
-  try { await api("PATCH", "/tasks/" + id, { status, position }); } finally { await refresh(); }
+  Object.assign(t, { status, position, completed_at: status === "done" ? t.completed_at || new Date().toISOString() : null }); S.d.tasks.sort((a, b) => a.position - b.position || a.number - b.number); draw();
+  try { const { next } = await api("PATCH", "/tasks/" + id, { status, position }); if (next) toast(`Done. The next one is due ${due(next.due_date)}.`); } finally { await refresh(); }
 }));
 
 document.addEventListener("keydown", e => {
@@ -143,7 +166,7 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---- pick up other people's changes, but never while someone is typing ---- */
-const poll = async () => { if (document.hidden || !S.d || busy() || held) return; try { if (await loadProject() && !busy() && !held) draw(); } catch (e) { if (e.status === 401) location.reload(); if (e.status === 404) { await loadMe(); S.pid = null; route(); } } };
+const poll = async () => { if (document.hidden || !S.d || busy() || held) return; try { const news = await Promise.all([checkMe(), loadProject(), S.view === "mine" && loadMine()]); if (news.some(Boolean) && !busy() && !held) draw(); } catch (e) { if (e.status === 401) location.reload(); if (e.status === 404) { await loadMe(); S.pid = null; route(); } } };
 setInterval(poll, 45000); document.addEventListener("visibilitychange", poll);
 
 addEventListener("hashchange", safely(route));

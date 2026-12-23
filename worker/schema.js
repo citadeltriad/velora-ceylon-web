@@ -102,6 +102,13 @@ export const MIGRATIONS = [
       user_id TEXT REFERENCES users(id) ON DELETE SET NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL)`,
     `CREATE INDEX activity_project ON activity(project_id, id)`,
   ],
+  [
+    // Repeating jobs: finishing one adds the next. repeat_day keeps "the 31st" from drifting in short months.
+    // routine marks a finished repeat, so old ones can be left out of what the pages load.
+    `ALTER TABLE tasks ADD COLUMN repeat TEXT NOT NULL DEFAULT '' CHECK (repeat IN ('','daily','weekdays','weekly','monthly'))`,
+    `ALTER TABLE tasks ADD COLUMN repeat_day INTEGER`,
+    `ALTER TABLE tasks ADD COLUMN routine INTEGER NOT NULL DEFAULT 0`,
+  ],
 ];
 
 let ready = false; // only ever flips to true once the database is known to be current

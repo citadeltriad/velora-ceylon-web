@@ -65,6 +65,8 @@ Project management for the team and the client: overview, tasks (board and list)
 
 **The estate's own office.** `estate/wrangler.jsonc` deploys the same program a second time as the Worker `estate-office`, for the owners of the estate and their staff. It has its own address, database, accounts and setup code, opens with one empty project, has no client accounts, and never loads the launch plan or serves the public site. Its roles are Owner, Manager and Staff. In Cloudflare it is a second Worker connected to this repository, with the root directory `/estate`. Test: `node --test tests/estate.test.mjs`.
 
+**Repeating jobs.** A task can repeat daily, Monday to Friday, weekly or monthly (`worker/repeat.js`). Marking it done adds the next one, with the same person, stage and steps. The next date is always ahead of today in Sri Lanka. Finished repeats leave the pages after 30 days but stay in the database.
+
 **On a phone.** The menu has "Add to home screen", which gives the office its own icon and opens it like an app. People stay signed in for 60 days after they last opened it.
 
 **Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in.

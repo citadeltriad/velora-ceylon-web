@@ -3,6 +3,7 @@ import { ensureSchema } from "./schema.js";
 import { seedLaunchPlan } from "./seed.js";
 import { HttpError, fail, uid, now, str, date, whole, real, flag, oneOf, link } from "./lib.js";
 import * as auth from "./auth.js";
+import { addNext } from "./repeat.js";
 
 const API = "/manage/api";
 const RANK = { client: 0, member: 1, manager: 2, owner: 3 };
@@ -21,7 +22,7 @@ const KINDS = {
     noun: "task", write: "member", label: "title",
     fields: {
       title: str(200, true), description: long, status: oneOf("backlog", "todo", "doing", "review", "done"), priority: oneOf("low", "normal", "high", "urgent"),
-      assignee_id: null, milestone_id: null, start_date: date, due_date: date, estimate_minutes: whole(0, 600000, true), client_visible: flag, position: real,
+      assignee_id: null, milestone_id: null, start_date: date, due_date: date, estimate_minutes: whole(0, 600000, true), client_visible: flag, position: real, repeat: oneOf("", "daily", "weekdays", "weekly", "monthly"),
     },
     refs: { assignee_id: "users", milestone_id: "milestones" },
   },
@@ -47,7 +48,7 @@ const KINDS = {
 };
 const LABELS = {
   title: "Title", name: "Name", url: "Link", description: "Description", context: "Background", response: "Response", start_date: "Start date", due_date: "Due date", date: "Date",
-  amount: "Amount", planned: "Planned amount", status: "Status", priority: "Priority", estimate_minutes: "Estimate", likelihood: "Likelihood", impact: "Impact", category: "Type", note: "Note", vendor: "Paid to",
+  amount: "Amount", planned: "Planned amount", status: "Status", priority: "Priority", estimate_minutes: "Estimate", repeat: "Repeat", likelihood: "Likelihood", impact: "Impact", category: "Type", note: "Note", vendor: "Paid to",
 };
 const PROJECT_FIELDS = {
   name: str(120, true), client_title: str(120), summary: str(1000), status: oneOf("planning", "active", "on_hold", "complete"),
@@ -63,6 +64,7 @@ function clean(fields, body) {
   return out;
 }
 function checkDates(row) {
+  if (row.repeat && !row.due_date) fail(400, "A repeating job needs a due date, so it knows when to come back.");
   if (row.start_date && row.due_date && row.start_date > row.due_date) fail(400, "The start date is after the due date.");
 }
 async function checkRefs(db, kind, values, projectId) {
@@ -119,7 +121,8 @@ async function projectData(db, user, id) {
   const shared = client ? "AND client_visible = 1" : "";
   const q = {
     milestones: all(`SELECT * FROM milestones WHERE project_id = ? ORDER BY position, created_at`),
-    tasks: all(`SELECT * FROM tasks WHERE project_id = ? ${shared} ORDER BY position, number`),
+    // finished repeats drop out after 30 days, or a daily job would fill every page within a year
+    tasks: all(`SELECT * FROM tasks WHERE project_id = ? ${shared} AND NOT (routine = 1 AND status = 'done' AND completed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')) ORDER BY position, number`),
     checklist: all(`SELECT c.* FROM checklist c JOIN tasks t ON t.id = c.task_id WHERE t.project_id = ? ${shared} ORDER BY c.position`),
     decisions: all(`SELECT * FROM decisions WHERE project_id = ? ${shared} ORDER BY decided_at IS NOT NULL, due_date IS NULL, due_date, created_at`),
     documents: all(`SELECT * FROM documents WHERE project_id = ? ${shared} ORDER BY created_at DESC`),
@@ -143,6 +146,17 @@ async function projectData(db, user, id) {
   return out;
 }
 
+/** One person's open tasks in every live project, and what they finished in the last day. */
+async function myWork(db, user) {
+  need(user, "member");
+  const { results } = await db.prepare(`SELECT t.id, t.project_id, p.name AS project, t.number, t.title, t.status, t.priority, t.due_date, t.repeat, t.completed_at,
+      EXISTS (SELECT 1 FROM task_deps d JOIN tasks b ON b.id = d.blocked_by WHERE d.task_id = t.id AND b.status <> 'done') AS waiting
+    FROM tasks t JOIN projects p ON p.id = t.project_id
+    WHERE t.assignee_id = ? AND p.archived = 0 AND (t.status <> 'done' OR t.completed_at > ?) ORDER BY t.due_date IS NULL, t.due_date, p.created_at, t.number`)
+    .bind(user.id, new Date(Date.now() - 864e5).toISOString()).all();
+  return results;
+}
+
 async function createItem(db, user, projectId, table, body) {
   const kind = KINDS[table];
   need(user, kind.write);
@@ -155,7 +169,7 @@ async function createItem(db, user, projectId, table, body) {
   let number = null;
   if (table === "tasks") {
     ({ task_seq: number } = await db.prepare(`UPDATE projects SET task_seq = task_seq + 1 WHERE id = ? RETURNING task_seq`).bind(projectId).first());
-    Object.assign(row, { number, created_by: user.id, updated_at: row.created_at, completed_at: values.status === "done" ? row.created_at : null });
+    Object.assign(row, { number, created_by: user.id, updated_at: row.created_at, completed_at: values.status === "done" ? row.created_at : null, repeat_day: values.due_date ? +values.due_date.slice(8) : null });
   }
   if (("position" in kind.fields) && !("position" in values)) {
     row.position = (await db.prepare(`SELECT COALESCE(MAX(position), 0) + 1 AS p FROM ${table} WHERE project_id = ?`).bind(projectId).first()).p;
@@ -165,6 +179,7 @@ async function createItem(db, user, projectId, table, body) {
     db.prepare(`INSERT INTO ${table} (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).bind(...Object.values(row)),
     ...(table === "budget_lines" || table === "costs" || table === "payments" ? [] : [log(db, projectId, user, `added the ${kind.noun} “${row[kind.label]}”`)]),
   ]);
+  if (row.repeat && row.status === "done") await addNext(db, row);
   return { id: row.id, number };
 }
 
@@ -180,6 +195,7 @@ async function updateItem(db, user, table, id, body) {
   const set = Object.fromEntries(changed.map(k => [k, values[k]]));
   if (table === "tasks") {
     set.updated_at = now();
+    if (set.due_date) set.repeat_day = +set.due_date.slice(8);
     if ("status" in set) set.completed_at = set.status === "done" ? set.updated_at : null;
   }
   const what = `“${values[kind.label] ?? old[kind.label]}”`;
@@ -192,7 +208,8 @@ async function updateItem(db, user, table, id, body) {
     db.prepare(`UPDATE ${table} SET ${keys.map(k => `${k} = ?`).join(", ")} WHERE id = ?`).bind(...Object.values(set), id),
     ...(summary ? [log(db, old.project_id, user, summary)] : []),
   ]);
-  return { ok: true };
+  const next = table === "tasks" && set.status === "done" && { ...old, ...set };
+  return { ok: true, next: next && next.repeat ? await addNext(db, next) : null };
 }
 
 async function deleteItem(db, user, table, id) {
@@ -252,6 +269,7 @@ async function answerDecision(db, user, id, body) {
 /* ---- addresses ---- */
 const ROUTES = [
   ["GET", "/me", async ({ request, db, user, own }) => ({ body: await bootstrap(db, user, own), headers: await auth.renewSession(request, db) })],
+  ["GET", "/mine", ({ db, user }) => myWork(db, user)],
   ["POST", "/password", ({ db, user, body }) => auth.changePassword(db, user, body)],
 
   ["POST", "/users", ({ db, user, body, own }) => (need(user, "owner"), auth.addUser(db, user, body, own))],
@@ -382,7 +400,7 @@ async function handle(request, env) {
   if (open) { const r = await open({ request, env, db, body }); return send(r.body, 200, r.headers); }
 
   const user = await auth.currentUser(request, db);
-  if (!user) fail(401, "Please sign in.");
+  if (!user) fail(401, "You are signed out. Reload the page to sign in again.");
   for (const [m, pattern, run] of ROUTES) {
     const hit = m === method && pattern.exec(path);
     if (!hit) continue;
