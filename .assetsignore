@@ -9,3 +9,4 @@ node_modules
 *.md
 worker/
 tests/
+estate/

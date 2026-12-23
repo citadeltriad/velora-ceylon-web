@@ -11,7 +11,7 @@ const cents = v => (v == null ? "" : (v / 100).toLocaleString("en-US"));
 
 /* ================= simple items: one form each ================= */
 const FORMS = {
-  milestones: { noun: "stage", fields: () => [["name", "Name", "text", { required: true, max: 140 }], ["start_date", "Starts", "date", { half: true }], ["due_date", "Ends", "date", { half: true }], ["description", "What it covers", "area"], ["done", "This stage is finished", "check"]], intro: "Clients see the name and dates of every stage.", lose: "Its tasks stay, without a stage." },
+  milestones: { noun: "stage", fields: () => [["name", "Name", "text", { required: true, max: 140 }], ["start_date", "Starts", "date", { half: true }], ["due_date", "Ends", "date", { half: true }], ["description", "What it covers", "area"], ["done", "This stage is finished", "check"]], get intro() { return S.own ? "" : "Clients see the name and dates of every stage."; }, lose: "Its tasks stay, without a stage." },
   risks: { noun: "risk", fields: v => [["name", "What could go wrong", "text", { required: true, max: 200 }], ["response", "What we will do about it", "area"], ["likelihood", "Chance", "select", { options: LEVEL, half: true, value: 2 }], ["impact", "Harm", "select", { options: LEVEL, half: true, value: 2 }], ["owner_id", "Person watching it", "select", { options: who("Nobody yet", v.owner_id), half: true }], ["status", "State", "select", { options: RISK_STATUS, half: true }]], out: v => ({ ...v, likelihood: +v.likelihood, impact: +v.impact }) },
   documents: { noun: "link", fields: () => [["name", "Name", "text", { required: true, max: 200 }], ["url", "Link", "url", { required: true, max: 2000 }], ["category", "Type", "select", { options: DOC_KIND }], ["note", "Note", "text", { max: 500 }], ["client_visible", "Show to the client", "check"]] },
   budget_lines: { noun: "budget line", fields: () => [["name", "What it is for", "text", { required: true, max: 140 }], ["planned", "Planned amount in rupees", "text", { required: true, inputmode: "decimal" }]], in: v => ({ ...v, planned: cents(v.planned) }), out: v => ({ ...v, planned: readMoney(v.planned) }), lose: "Its costs stay, without a budget line." },
@@ -40,8 +40,8 @@ export function projectForm(edit) {
     title: edit ? "Update project" : "Add a project", values: v, button: edit ? "Save changes" : "Add project", done: edit ? "Changes saved" : "Project added",
     fields: [["name", "Name", "text", { required: true, max: 120 }], ["client_title", "Name the client sees", "text", { max: 120, hint: "Client accounts and client reports use this, so an unconfirmed name stays private." }],
       ...(edit ? [["health", "How is it going", "select", { options: HEALTH, half: true }], ["status", "State", "select", { options: PROJECT_STATUS, half: true }], ["health_note", "One line on why", "text", { max: 500 }]] : [["template", "Start with", "select", { options: [["", "An empty project"], ["launch", "The website launch plan (5 weeks, 25 tasks)"]] }]]),
-      ["start_date", edit ? "Starts" : "Week one starts", "date", { half: true }], ["due_date", edit ? "Launch date" : "Launch date (the plan sets this)", "date", { half: true }], ["summary", "About", "area"],
-      ...(edit ? [["archived", "Archive this project", "check", { hint: "Clients lose access. You can bring it back at any time." }]] : [])],
+      ["start_date", edit || S.own ? "Starts" : "Week one starts", "date", { half: true }], ["due_date", S.own ? "Ends" : edit ? "Launch date" : "Launch date (the plan sets this)", "date", { half: true }], ["summary", "About", "area"],
+      ...(edit ? [["archived", "Archive this project", "check", { hint: S.own ? "You can bring it back at any time." : "Clients lose access. You can bring it back at any time." }]] : [])],
     save: async v => {
       if (!edit && v.template) delete v.due_date;
       const r = await api(edit ? "PATCH" : "POST", edit ? "/projects/" + S.pid : "/projects", v);
@@ -86,7 +86,7 @@ export function userForm(id) {
       return () => showLink(v.name, r.token, true);
     },
   });
-  const role = $("#form [name=role]"), set = $("#form fieldset"), sync = () => { set.hidden = role.value !== "client"; };
+  const role = $("#form [name=role]"), set = $("#form fieldset"), sync = () => { if (set) set.hidden = role.value !== "client"; };
   role.addEventListener("change", sync); sync();
   if (u?.active) {
     const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = u.joined ? "New password link" : "New invitation link";
@@ -131,7 +131,7 @@ function drawDecision(id) {
   box.dataset.id = id;
   fill(box, html`<div class="inner"><header><p class="soft">${d.decided_at ? "Decided" : "Open decision"}</p>${can("member") && html`<button class="btn small" data-edit="decisions:${id}">Edit</button>`}<button class="x" data-close-panel aria-label="Close">×</button></header>
     <h2>${d.name}</h2>${d.context && html`<p class="text">${d.context}</p>`}
-    <p class="soft">${[d.owner_id && `Followed up by ${nameOf(d.owner_id)}`, d.due_date && !d.decided_at && `Needed by ${dShort(d.due_date)}`, !isClient() && (d.client_visible ? "The client can see and answer this" : "The client cannot see this")].filter(Boolean).join(". ")}</p>
+    <p class="soft">${[d.owner_id && `Followed up by ${nameOf(d.owner_id)}`, d.due_date && !d.decided_at && `Needed by ${dShort(d.due_date)}`, !isClient() && !S.own && (d.client_visible ? "The client can see and answer this" : "The client cannot see this")].filter(Boolean).join(". ")}</p>
     ${d.decided_at ? html`<div class="answer"><p class="text"><b>${d.outcome}</b></p><p class="soft">${nameOf(d.decided_by)}, ${stamp(d.decided_at)}</p>${can("member") && html`<button class="btn small" data-reopen>Reopen</button>`}</div>`
       : html`<form class="decide"><label class="field"><span>The answer</span><textarea name="outcome" rows="3" maxlength="4000">${d.outcome}</textarea></label><button class="btn main">Record decision</button></form>`}
     <div class="comments"></div></div>`);
@@ -162,7 +162,7 @@ export function openTask(number) {
   ${edit ? html`<form class="taskform"><label class="field"><span class="sr">Title</span><textarea class="bigtitle" name="title" rows="1" maxlength="200">${t.title}</textarea></label>
     <div class="fields">${select("status", "Status", STATUS, t.status)}${select("priority", "Priority", PRIORITY, t.priority)}${select("assignee_id", "Person", who("Nobody yet", t.assignee_id), t.assignee_id)}${select("milestone_id", "Stage", [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], t.milestone_id)}
     ${input("start_date", "Starts", "date", t.start_date)}${input("due_date", "Due", "date", t.due_date)}${input("estimate_minutes", "Estimate", "text", t.estimate_minutes ? hours(t.estimate_minutes) : "", "2h 30m")}
-    <label class="check half"><input type="checkbox" name="client_visible" ${t.client_visible ? html`checked` : ""}><span>Show to the client<small>${shareHint}</small></span></label></div>
+    ${!S.own && html`<label class="check half"><input type="checkbox" name="client_visible" ${t.client_visible ? html`checked` : ""}><span>Show to the client<small>${shareHint}</small></span></label>`}</div>
     <label class="field"><span>Details</span><textarea name="description" rows="4" maxlength="8000">${t.description}</textarea></label></form>`
     : html`<h2>${t.title}</h2><p class="soft">${word(STATUS, t.status)}${t.due_date && `. Due ${dShort(t.due_date)}`}${t.assignee_id && `. ${nameOf(t.assignee_id)}`}</p>${t.description && html`<p class="text">${t.description}</p>`}`}
   <div class="steps"></div>${edit && html`<div class="blocks"></div><div class="times"></div>`}<div class="comments"></div>

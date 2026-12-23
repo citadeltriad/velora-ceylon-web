@@ -19,9 +19,9 @@ const stageTasks = m => S.d.tasks.filter(t => t.milestone_id === m.id);
 // The stages drawn as stops on a railway line. The last stop is launch, as Badulla is the last stop on the hill railway.
 function line() {
   const ms = S.d.milestones, t = today();
-  if (!ms.length) return empty("No stages yet. Stages are the stops between today and launch.", can("manager") && add("milestone", "Add a stage"));
+  if (!ms.length) return empty(S.own ? "No stages yet. They help with work that happens in steps, such as a renovation." : "No stages yet. Stages are the stops between today and launch.", can("manager") && add("milestone", "Add a stage"));
   const now = ms.findIndex(m => !m.done);
-  return html`<ol class="line" aria-label="Stages to launch">${ms.map((m, i) => {
+  return html`<ol class="line" aria-label="Stages">${ms.map((m, i) => {
     const list = stageTasks(m), done = list.filter(x => x.status === "done").length, late = !m.done && m.due_date && m.due_date < t;
     const part = m.done ? 1 : i === now && list.length ? done / list.length : 0;
     return html`<li class="${m.done ? "past" : i === now ? "here" : ""} ${i === ms.length - 1 ? "end" : ""}" style="--part:${part}">
@@ -35,7 +35,7 @@ function line() {
 function overview() {
   const p = S.d.project, t = today(), tasks = S.d.tasks, open = tasks.filter(x => x.status !== "done");
   const left = p.due_date && p.status !== "complete" ? daysBetween(t, p.due_date) : null;
-  const waiting = S.d.decisions.filter(d => !d.decided_at && (isClient() || d.client_visible));
+  const waiting = S.d.decisions.filter(d => !d.decided_at && (isClient() || S.own || d.client_visible));
   const lates = open.filter(isLate).sort(byDue);
   const soon = open.filter(x => !isLate(x) && x.due_date && x.due_date <= addDays(t, 7)).sort(byDue);
   const lateDecisions = isClient() ? [] : S.d.decisions.filter(d => !d.decided_at && d.due_date && d.due_date < t);
@@ -43,17 +43,18 @@ function overview() {
   const happened = (S.d.risks || []).filter(r => r.status === "happened");
   const trouble = [...lateDecisions.map(d => html`<li><button class="row" data-decision="${d.id}"><i class="sig ask"></i><span class="grow">${d.name}</span><span class="due late">${due(d.due_date)}</span></button></li>`),
     ...happened.map(r => html`<li><button class="row" data-edit="risks:${r.id}"><i class="sig alert"></i><span class="grow">${r.name}</span><span class="tag bad">Happened</span></button></li>`), ...lates.map(taskRow)];
+  const stuck = html`<section><h2>Late or stuck</h2>${rows(trouble, "Nothing is late.")}</section>`;
+  const yours = html`<section><h2>Yours</h2>${rows(mine.slice(0, 8).map(taskRow), "No open tasks are assigned to you.")}</section>`;
   return html`
   <section class="top"><div><h1 class="title">${p.name}</h1>
     <p class="health ${p.health}"><b>${word(HEALTH, p.health)}</b>${p.health_note && html` <span>${p.health_note}</span>`}</p></div>
-    <div class="actions">${left != null && html`<p class="days"><b>${Math.abs(left)}</b> ${left < 0 ? "days past launch date" : left === 1 ? "day to launch" : "days to launch"}<br><span class="soft">${dLong(p.due_date)}</span></p>`}
+    <div class="actions">${left != null && html`<p class="days"><b>${Math.abs(left)}</b> ${S.own ? (left < 0 ? "days past the end date" : left === 1 ? "day left" : "days left") : left < 0 ? "days past launch date" : left === 1 ? "day to launch" : "days to launch"}<br><span class="soft">${dLong(p.due_date)}</span></p>`}
     ${can("manager") && html`<button class="btn" data-project="edit">Update project</button>`}</div></section>
   ${line()}
   <div class="cols"><div>
-    ${!isClient() && html`<section><h2>Late or stuck</h2>${rows(trouble, "Nothing is late.")}</section>
-      <section><h2>Yours</h2>${rows(mine.slice(0, 8).map(taskRow), "No open tasks are assigned to you.")}</section>`}
+    ${!isClient() && (S.own ? [yours, stuck] : [stuck, yours])}
     <section><h2>Due in the next 7 days</h2>${rows(soon.slice(0, 10).map(taskRow), "Nothing is due this week.")}</section></div>
-  <div><section><h2>${isClient() ? "Waiting for your answer" : "Waiting for the client's answer"}</h2>
+  <div><section><h2>${isClient() ? "Waiting for your answer" : S.own ? "Open decisions" : "Waiting for the client's answer"}</h2>
       ${rows(waiting.map(d => html`<li><button class="row" data-decision="${d.id}"><i class="sig ask"></i><span class="grow">${d.name}</span>${d.due_date && html`<span class="due ${d.due_date < t ? "late" : ""}">${due(d.due_date)}</span>`}</button></li>`), "No open questions.")}</section>
     ${isClient() && html`<section><h2>Tasks shared with you</h2>${rows(open.sort(byDue).map(taskRow), "Nothing right now.")}</section>`}
     ${S.d.activity && html`<section><h2>Latest</h2>${S.d.activity.length ? html`<ul class="log">${S.d.activity.slice(0, 10).map(a => html`<li><b>${a.user_id === S.me.id ? "You" : nameOf(a.user_id)}</b> ${a.summary}<time>${stamp(a.created_at)}</time></li>`)}</ul>` : html`<p class="soft none">Nothing yet.</p>`}</section>`}
@@ -97,7 +98,7 @@ function tasks() {
     ${!isClient() && html`<select data-f="who" aria-label="Person">${opt([["", "Everyone"], [S.me.id, "Me"], ...people().filter(u => u.id !== S.me.id).map(u => [u.id, u.name]), ["none", "Nobody yet"]], F.who)}</select>`}
     <select data-f="stage" aria-label="Stage">${opt([["", "All stages"], ...S.d.milestones.map(m => [m.id, m.name]), ["none", "No stage"]], F.stage)}</select>
     <select data-f="priority" aria-label="Priority">${opt([["", "Any priority"], ...PRIORITY], F.priority)}</select>
-    ${!isClient() && html`<select data-f="only" aria-label="Show only">${opt([["", "All tasks"], ["late", "Late"], ["waiting", "Waiting on another task"], ["client", "Needed from the client"]], F.only)}</select>`}</div>
+    ${!isClient() && html`<select data-f="only" aria-label="Show only">${opt([["", "All tasks"], ["late", "Late"], ["waiting", "Waiting on another task"], ...(S.own ? [] : [["client", "Needed from the client"]])], F.only)}</select>`}</div>
   <div id="results">${taskResults()}</div>`;
 }
 
@@ -182,7 +183,7 @@ function risks() {
 }
 function documents() {
   const list = S.d.documents;
-  return html`${head("Documents", isClient() ? "" : "Links to files kept in Drive, GitHub and elsewhere.", can("member") && add("document", "Add a link"))}
+  return html`${head("Documents", isClient() ? "" : S.own ? "Links to files kept in Google Drive and elsewhere." : "Links to files kept in Drive, GitHub and elsewhere.", can("member") && add("document", "Add a link"))}
   ${!list.length && empty(isClient() ? "No documents have been shared with you yet." : "No links yet.")}
   ${DOC_KIND.map(([k, label]) => { const g = list.filter(d => d.category === k); return g.length > 0 && html`<section><h2>${label}</h2><ul class="docs">${g.map(d => html`<li><div class="grow"><a href="${/^https?:/i.test(d.url) ? d.url : "#"}" target="_blank" rel="noopener noreferrer">${d.name}</a>${d.note && html`<p class="soft">${d.note}</p>`}</div>${!isClient() && d.client_visible ? html`<span class="tag shared">Client can see</span>` : ""}${can("member") && html`<button class="btn small" data-edit="documents:${d.id}">Edit</button>`}</li>`)}</ul></section>`; })}`;
 }
@@ -198,11 +199,11 @@ function money() {
     return html`<tr><td>${id ? html`<button class="link" data-edit="budget_lines:${id}">${name}</button>` : name}</td><td class="n">${plan ? lkr(plan) : "–"}</td><td class="n">${lkr(s)}</td>
       <td class="n ${over ? "late" : ""}">${plan ? (over ? `${lkr(s - plan)} over` : lkr(plan - s)) : "–"}</td><td class="meter-cell">${plan > 0 && html`<span class="meter ${over ? "over" : ""}"><i style="width:${w}%"></i></span>`}</td></tr>`;
   };
-  return html`${head("Money", "Only owners and managers see this page.", html`<button class="btn" data-new="budget">Add a budget line</button>`, html`<button class="btn" data-new="payment">Add a client payment</button>`, add("cost", "Add a cost"))}
-  <dl class="sums"><div><dt>Client pays</dt><dd>${lkr(price)}</dd><dd class="soft">${lkr(received)} received</dd></div><div><dt>Costs so far</dt><dd>${lkr(spent)}</dd><dd class="soft">${lkr(sum(paid))} paid out</dd></div>
+  return html`${head("Money", "Only owners and managers see this page.", html`<button class="btn" data-new="budget">Add a budget line</button>`, html`<button class="btn" data-new="payment">${S.own ? "Add money coming in" : "Add a client payment"}</button>`, add("cost", "Add a cost"))}
+  <dl class="sums"><div><dt>${S.own ? "Money coming in" : "Client pays"}</dt><dd>${lkr(price)}</dd><dd class="soft">${lkr(received)} received</dd></div><div><dt>Costs so far</dt><dd>${lkr(spent)}</dd><dd class="soft">${lkr(sum(paid))} paid out</dd></div>
     <div><dt>Budget left</dt><dd class="${planned && spent > planned ? "late" : ""}">${planned ? lkr(planned - spent) : "No budget set"}</dd>${planned > 0 && html`<dd class="soft">of ${lkr(planned)}</dd>`}</div><div><dt>Profit if costs stop here</dt><dd class="${price - spent < 0 ? "late" : ""}">${lkr(price - spent)}</dd></div></dl>
-  <section><h2>Client payments</h2>${payments.length ? html`<div class="scroll"><table class="table"><thead><tr><th>Payment</th><th class="n">Amount</th><th>Due</th><th>State</th></tr></thead><tbody>${payments.map(p => html`<tr><td><button class="link" data-edit="payments:${p.id}">${p.name}</button></td><td class="n">${lkr(p.amount)}</td><td class="nowrap">${p.due_date ? html`<span class="${p.status !== "paid" && p.due_date < today() ? "late" : ""}">${dShort(p.due_date)}</span>` : html`<span class="soft">Not set</span>`}</td><td>${word(PAY_STATUS, p.status)}</td></tr>`)}</tbody></table></div>` : html`<p class="soft none">No payments planned.</p>`}</section>
-  <section><h2>Budget</h2>${lines.length || loose.length ? html`<div class="scroll"><table class="table"><thead><tr><th>Line</th><th class="n">Planned</th><th class="n">Costs</th><th class="n">Left</th><th>Used</th></tr></thead><tbody>${lines.map(l => bar(l.id, l.name, l.planned, costs.filter(c => c.line_id === l.id)))}${loose.length > 0 && lines.length > 0 && bar(null, "Not in a line", 0, loose)}</tbody></table></div>` : html`<p class="soft none">No budget yet. Add a line for each thing you plan to spend on, such as photography or the domain.</p>`}</section>
+  <section><h2>${S.own ? "Money coming in" : "Client payments"}</h2>${payments.length ? html`<div class="scroll"><table class="table"><thead><tr><th>Payment</th><th class="n">Amount</th><th>Due</th><th>State</th></tr></thead><tbody>${payments.map(p => html`<tr><td><button class="link" data-edit="payments:${p.id}">${p.name}</button></td><td class="n">${lkr(p.amount)}</td><td class="nowrap">${p.due_date ? html`<span class="${p.status !== "paid" && p.due_date < today() ? "late" : ""}">${dShort(p.due_date)}</span>` : html`<span class="soft">Not set</span>`}</td><td>${word(PAY_STATUS, p.status)}</td></tr>`)}</tbody></table></div>` : html`<p class="soft none">No payments planned.</p>`}</section>
+  <section><h2>Budget</h2>${lines.length || loose.length ? html`<div class="scroll"><table class="table"><thead><tr><th>Line</th><th class="n">Planned</th><th class="n">Costs</th><th class="n">Left</th><th>Used</th></tr></thead><tbody>${lines.map(l => bar(l.id, l.name, l.planned, costs.filter(c => c.line_id === l.id)))}${loose.length > 0 && lines.length > 0 && bar(null, "Not in a line", 0, loose)}</tbody></table></div>` : html`<p class="soft none">No budget yet. Add a line for each thing you plan to spend on, such as ${S.own ? "repairs or supplies" : "photography or the domain"}.</p>`}</section>
   <section><h2>Costs</h2>${costs.length ? html`<div class="scroll"><table class="table"><thead><tr><th>Cost</th><th>Paid to</th><th>Budget line</th><th>Date</th><th>State</th><th class="n">Amount</th></tr></thead><tbody>${costs.map(c => html`<tr><td><button class="link" data-edit="costs:${c.id}">${c.name}</button></td><td>${c.vendor}</td><td>${lines.find(l => l.id === c.line_id)?.name}</td><td class="nowrap">${dShort(c.date)}</td><td>${word(COST_STATUS, c.status)}</td><td class="n">${lkr(c.amount)}</td></tr>`)}</tbody></table></div>` : html`<p class="soft none">No costs recorded.</p>`}</section>`;
 }
 
@@ -221,7 +222,7 @@ export function reportData(forClient) {
 }
 export function reportText(forClient) {
   const r = reportData(forClient), part = (h, l) => (l.length ? `\n*${h}*\n${l.map(x => "- " + x).join("\n")}\n` : ""), who = x => (x.assignee_id && !forClient ? ` (${nameOf(x.assignee_id)})` : "");
-  return `*${r.title}*\n${dLong(r.t)}\n${word(HEALTH, r.p.health)}${!forClient && r.p.health_note ? ". " + r.p.health_note : ""}${r.p.due_date ? `\nLaunch: ${dLong(r.p.due_date)}` : ""}\n`
+  return `*${r.title}*\n${dLong(r.t)}\n${word(HEALTH, r.p.health)}${!forClient && r.p.health_note ? ". " + r.p.health_note : ""}${r.p.due_date ? `\n${S.own ? "Ends" : "Launch"}: ${dLong(r.p.due_date)}` : ""}\n`
     + part("Finished this week", r.done.map(x => x.title)) + part("Late", r.late.map(x => `${x.title}, due ${dShort(x.due_date)}${who(x)}`)) + part("Next 7 days", r.next.map(x => `${x.title}, ${dShort(x.due_date)}${who(x)}`))
     + part(forClient ? "We need your answer" : "Open decisions", r.ask.map(d => d.name)) + part("Decided this week", r.decided.map(d => `${d.name} ${d.outcome}`)) + part("Main risks", r.risks.map(x => x.name));
 }
@@ -230,7 +231,7 @@ function report() {
   const block = (h, l, none) => (l.length || none) && html`<section><h2>${h}</h2>${l.length ? html`<ul class="plain">${l}</ul>` : html`<p class="soft none">${none}</p>`}</section>`;
   const perPerson = new Map(); for (const e of S.d.time_entries) perPerson.set(e.user_id, (perPerson.get(e.user_id) || 0) + e.minutes);
   const perTask = new Map(); for (const e of S.d.time_entries) perTask.set(e.task_id, (perTask.get(e.task_id) || 0) + e.minutes);
-  return html`${head("Report", c ? "Shows only what is shared with the client, under the client's project name." : "This week at a glance, for the team.", html`<div class="seg" role="group" aria-label="Version"><button data-report="team" aria-pressed="${c ? "false" : "true"}">Team</button><button data-report="client" aria-pressed="${c ? "true" : "false"}">Client</button></div>`,
+  return html`${head("Report", c ? "Shows only what is shared with the client, under the client's project name." : "This week at a glance, for the team.", !S.own && html`<div class="seg" role="group" aria-label="Version"><button data-report="team" aria-pressed="${c ? "false" : "true"}">Team</button><button data-report="client" aria-pressed="${c ? "true" : "false"}">Client</button></div>`,
     html`<button class="btn" data-act="copy-report">Copy as text</button>`, html`<button class="btn main" data-act="print">Print or save PDF</button>`)}
   <article class="sheet"><header><h1 class="title">${r.title}</h1><p>${dLong(r.t)}</p></header>
     <p class="health ${r.p.health}"><b>${word(HEALTH, r.p.health)}</b>${!c && r.p.health_note && html` <span>${r.p.health_note}</span>`}</p>

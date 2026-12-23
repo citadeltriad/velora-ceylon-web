@@ -29,7 +29,12 @@ export const isLate = t => t.status !== "done" && t.due_date && t.due_date < tod
 export const comments = (type, id) => S.d.comment_counts.find(c => c.parent_type === type && c.parent_id === id)?.n || 0;
 export const riskScore = r => r.likelihood * r.impact;
 
-export async function loadMe() { Object.assign(S, await api("GET", "/me")); S.me = S.user; }
+export async function loadMe() { Object.assign(S, await api("GET", "/me")); S.me = S.user;
+  if (S.own) { // the estate's own office has no clients
+    ROLES.splice(0, ROLES.length, ["owner", "Owner"], ["manager", "Manager"], ["member", "Staff"]);
+    DOC_KIND.splice(0, DOC_KIND.length, ["brief", "Plans"], ["contract", "Contracts and quotes"], ["content", "Photos and text"], ["design", "Drawings"], ["build", "Building and repairs"], ["other", "Other"]);
+  }
+}
 let last = "", asked = 0;
 /** Loads the open project. Returns true when something changed. */
 export async function loadProject() {

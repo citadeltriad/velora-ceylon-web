@@ -61,6 +61,22 @@ const RISKS = [
   ["AI-generated images are still up at launch", "Do not launch until every concept image has been replaced.", 2, 3],
 ];
 
+/** The estate's own office starts with one project and three tasks that show how it works. Nothing from the launch plan. */
+export async function seedEstate(db, userId, name) {
+  const project = uid(), at = now();
+  const first = [
+    ["Add your staff", "Open People and choose Add a person. Pick Staff for people doing the work and Manager for whoever runs the day. Send each person their link on WhatsApp."],
+    ["Add the first jobs", "Give each job a person and a due date. It then shows under Yours when that person signs in."],
+    ["Put the office on your phone", "Open the menu and choose Add to home screen."],
+  ];
+  await db.batch([
+    db.prepare(`INSERT INTO projects (id, name, status, task_seq, created_at) VALUES (?, ?, 'active', ?, ?)`).bind(project, name, first.length, at),
+    ...first.map(([title, description], i) => db.prepare(`INSERT INTO tasks (id, project_id, number, title, description, status, assignee_id, position, created_by, created_at, updated_at)
+      VALUES (?1, ?2, ?3, ?4, ?5, 'todo', ?6, ?3, ?6, ?7, ?7)`).bind(uid(), project, i + 1, title, description, userId, at)),
+    db.prepare(`INSERT INTO activity (project_id, user_id, summary, created_at) VALUES (?, ?, 'opened the office', ?)`).bind(project, userId, at),
+  ]);
+}
+
 export async function seedLaunchPlan(db, userId, start, name = "Velora Ceylon website", clientTitle = "The Badulla Estate website") {
   const project = uid(), at = now(), out = [];
   const add = (table, row) => {

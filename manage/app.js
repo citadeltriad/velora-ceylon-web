@@ -36,7 +36,7 @@ function draw() {
   if (open) { $("#side").classList.add("open"); $(".menu").setAttribute("aria-expanded", "true"); }
   const [name, view] = VIEWS[S.view];
   document.title = `${name}, ${S.d.project.name}`;
-  fill($("#main"), html`${S.d.project.archived ? html`<p class="banner">This project is archived. Clients cannot see it.</p>` : ""}${view()}`);
+  fill($("#main"), html`${S.d.project.archived ? html`<p class="banner">This project is archived.${S.own ? "" : " Clients cannot see it."}</p>` : ""}${view()}`);
   if (keepBoard) $(".board")?.scrollTo(keepBoard, 0);
   const ng = $(".gantt");
   if (ng) keepG ? ng.scrollTo(...keepG) : ng.scrollTo(Math.max(0, parseInt($(".gnow")?.style.left.match(/\+ (\d+)/)?.[1] || 0) - Math.min(120, ng.clientWidth / 12)), 0);
@@ -69,7 +69,7 @@ const safely = f => async (...a) => { try { await f(...a); } catch (e) { if (e.s
 function csv() {
   // a leading quote stops spreadsheets running text that looks like a formula
   const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const lines = [["Number", "Task", "Status", "Priority", "Person", "Stage", "Starts", "Due", "Finished", "Client can see", "Details"], ...pick().map(t => [t.number, t.title, word(STATUS, t.status), word(PRIORITY, t.priority), t.assignee_id ? nameOf(t.assignee_id) : "", stage(t.milestone_id)?.name, t.start_date, t.due_date, t.completed_at?.slice(0, 10), t.client_visible ? "Yes" : "No", t.description])];
+  const lines = [["Number", "Task", "Status", "Priority", "Person", "Stage", "Starts", "Due", "Finished", ...(S.own ? [] : ["Client can see"]), "Details"], ...pick().map(t => [t.number, t.title, word(STATUS, t.status), word(PRIORITY, t.priority), t.assignee_id ? nameOf(t.assignee_id) : "", stage(t.milestone_id)?.name, t.start_date, t.due_date, t.completed_at?.slice(0, 10), ...(S.own ? [] : [t.client_visible ? "Yes" : "No"]), t.description])];
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
   a.download = `tasks-${today()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

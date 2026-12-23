@@ -91,7 +91,7 @@ async function openItem(db, user, table, id) {
 
 const forClient = p => ({ id: p.id, name: p.client_title || "Your project", summary: "", status: p.status, health: p.health, health_note: "", start_date: p.start_date, due_date: p.due_date });
 
-async function bootstrap(db, user) {
+async function bootstrap(db, user, own) {
   const client = user.role === "client";
   const [projects, users, links] = await db.batch([
     client
@@ -103,7 +103,7 @@ async function bootstrap(db, user) {
   const mine = new Set(projects.results.map(p => p.id));
   const near = new Set(links.results.filter(l => mine.has(l.project_id)).map(l => l.user_id));
   return {
-    user,
+    user, own,
     projects: client ? projects.results.map(forClient) : projects.results,
     // clients see names only, and only of the team and of people on their own projects
     users: client
@@ -251,18 +251,18 @@ async function answerDecision(db, user, id, body) {
 
 /* ---- addresses ---- */
 const ROUTES = [
-  ["GET", "/me", async ({ request, db, user }) => ({ body: await bootstrap(db, user), headers: await auth.renewSession(request, db) })],
+  ["GET", "/me", async ({ request, db, user, own }) => ({ body: await bootstrap(db, user, own), headers: await auth.renewSession(request, db) })],
   ["POST", "/password", ({ db, user, body }) => auth.changePassword(db, user, body)],
 
-  ["POST", "/users", ({ db, user, body }) => (need(user, "owner"), auth.addUser(db, user, body))],
-  ["PATCH", "/users/:id", ({ db, user, id, body }) => (need(user, "owner"), auth.updateUser(db, user, id, body))],
+  ["POST", "/users", ({ db, user, body, own }) => (need(user, "owner"), auth.addUser(db, user, body, own))],
+  ["PATCH", "/users/:id", ({ db, user, id, body, own }) => (need(user, "owner"), auth.updateUser(db, user, id, body, own))],
   ["POST", "/users/:id/link", ({ db, user, id }) => (need(user, "owner"), auth.newLink(db, id))],
 
-  ["POST", "/projects", async ({ db, user, body }) => {
+  ["POST", "/projects", async ({ db, user, body, own }) => {
     need(user, "manager");
     const v = clean(PROJECT_FIELDS, { name: "", ...body });
     checkDates(v);
-    if (body.template === "launch") {
+    if (body.template === "launch" && !own) {
       if (!v.start_date) fail(400, "Choose the day week one starts.");
       return { id: await seedLaunchPlan(db, user.id, v.start_date, v.name, v.client_title || "") };
     }
@@ -350,7 +350,7 @@ const ROUTES = [
 ].map(([method, path, run]) => [method, new RegExp("^" + path.replace(/:(\w+)/g, "(?<$1>[\\w-]+)") + "$"), run]);
 
 const OPEN = {
-  "GET /status": async ({ db }) => ({ body: { setup: await auth.needsSetup(db) } }),
+  "GET /status": async ({ db, env }) => ({ body: { setup: await auth.needsSetup(db), own: auth.isOwn(env) } }),
   "POST /setup": ({ db, env, body }) => auth.setUp(db, env, body),
   "POST /signin": ({ request, db, body }) => auth.signIn(request, db, body),
   "POST /signout": ({ request, db }) => auth.signOut(request, db),
@@ -386,7 +386,7 @@ async function handle(request, env) {
   for (const [m, pattern, run] of ROUTES) {
     const hit = m === method && pattern.exec(path);
     if (!hit) continue;
-    const r = await run({ request, db, user, body, ...hit.groups });
+    const r = await run({ request, db, user, body, own: auth.isOwn(env), ...hit.groups });
     return r?.body ? send(r.body, 200, r.headers) : send(r);
   }
   fail(404, "Not found.");
@@ -394,7 +394,15 @@ async function handle(request, env) {
 
 export default {
   async fetch(request, env) {
-    if (!new URL(request.url).pathname.startsWith(API + "/")) return env.ASSETS.fetch(request);
+    const path = new URL(request.url).pathname;
+    if (!path.startsWith(API + "/")) {
+      if (auth.isOwn(env)) {
+        // this address shows the office only, never the public site stored beside it
+        if (path === "/" || path === "/manage") return Response.redirect(new URL("/manage/", request.url), 302);
+        if (path.includes("%") || !(path.startsWith("/manage/") || path === "/img/dawn.webp")) return new Response("Not found", { status: 404 });
+      }
+      return env.ASSETS.fetch(request);
+    }
     try {
       return await handle(request, env);
     } catch (e) {

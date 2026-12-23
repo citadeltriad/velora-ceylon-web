@@ -41,17 +41,17 @@ export async function showDoor() {
         "Save password and sign in", async v => api("POST", "/invite/accept", { token, key: await stretch(who.email, v.password) }));
     } catch (e) { return door("This link does not work", e.message); }
   }
-  let setup;
-  try { ({ setup } = await api("GET", "/status")); } catch (e) { return door("The office is closed", e.message); }
+  let setup, own;
+  try { ({ setup, own } = await api("GET", "/status")); } catch (e) { return door("The office is closed", e.message); }
   if (setup && kind !== "setup") return door("Not set up yet", "Open the setup link you were given to create the first account.");
   if (setup) {
     const t = today(), monday = addDays(t, (8 - weekday(t)) % 7 || 7);
-    return door("Set up the office", "This creates the owner account and loads the website launch plan from the client brief.", [
+    return door("Set up the office", own ? "This creates the first owner account. You can then invite everyone else." : "This creates the owner account and loads the website launch plan from the client brief.", [
       field("name", "Your name", html`autocomplete="name" maxlength="80" required`),
       field("email", "Email", html`type="email" autocomplete="username" required`),
       field("password", "Password", NEW_PASS, "At least 10 characters."),
-      field("start_date", "Week one starts", html`type="date" value="${monday}" required`, "All launch dates count from this day. You can change them later."),
-    ], "Create the office", async v => api("POST", "/setup", { code: token, name: v.name, email: v.email, start_date: v.start_date, key: await stretch(v.email, v.password) }));
+      own ? field("project", "First project", html`value="Estate work" maxlength="120" required`, "You can rename it and add more later.") : field("start_date", "Week one starts", html`type="date" value="${monday}" required`, "All launch dates count from this day. You can change them later."),
+    ], "Create the office", async v => api("POST", "/setup", { code: token, name: v.name, email: v.email, start_date: v.start_date, project: v.project, key: await stretch(v.email, v.password) }));
   }
   door("Sign in", "", [
     field("email", "Email", html`type="email" autocomplete="username" required`),
