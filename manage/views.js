@@ -1,7 +1,8 @@
 import { html, $, fill, today, addDays, daysBetween, weekday, dShort, dLong, dMonth, stamp, dayOf, due, lkr, hours, plural } from "./lib.js";
+import { showLogin } from "./login.js";
 import { S, can, isClient, STATUS, PRIORITY, REPEAT, HEALTH, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, people, stage, steps, blockers, isBlocked, isLate, comments, riskScore } from "./store.js";
 
-export const F = { q: "", who: "", stage: "", priority: "", only: "", mode: localStorage.getItem("office-tasks") || (innerWidth < 860 ? "list" : "board"), zoom: localStorage.getItem("office-zoom") || "week", month: null, clientReport: false };
+export const F = { q: "", who: "", stage: "", priority: "", only: "", mode: localStorage.getItem("office-tasks") || (innerWidth < 860 ? "list" : "board"), zoom: localStorage.getItem("office-zoom") || "week", month: null, clientReport: false, everyone: false };
 
 const signal = s => html`<i class="sig ${s}" aria-hidden="true"></i>`;
 const initials = n => n.split(/\s+/).map(w => [...w][0]).slice(0, 2).join("").toUpperCase();
@@ -11,19 +12,39 @@ const head = (title, note, ...actions) => html`<div class="head"><div><h1>${titl
 const add = (what, label) => html`<button class="btn main" data-new="${what}">${label}</button>`;
 const empty = (text, action) => html`<div class="empty"><p>${text}</p>${action}</div>`;
 const tick = t => can("member") && t.status !== "done" ? html`<button class="tick" data-done="${t.id}" aria-label="Mark done: ${t.title}" title="Mark done">${signal(t.status)}</button>` : html`<span class="tick">${signal(t.status)}</span>`;
+/** Changes a status without opening the task: a plain list, so it works the same by touch, mouse and keyboard. */
+const mover = (t, first) => can("member") && html`<select class="mover" data-move="${t.id}" aria-label="${first ? "Move" : "Status of"}: ${t.title}">${first && html`<option value="">${first}</option>`}${STATUS.filter(([k]) => !first || k !== t.status).map(([k, l]) => html`<option value="${k}" ${!first && k === t.status ? html`selected` : ""}>${l}</option>`)}</select>`;
 const taskRow = t => html`<li class="ticked">${tick(t)}<button class="row" data-task="${t.number}"><span class="grow">${t.title}</span>${isBlocked(t) && html`<span class="tag wait">Waiting</span>`}${dueTag(t)}${face(t.assignee_id)}</button></li>`;
 const rows = (list, none) => list.length ? html`<ul class="rows">${list}</ul>` : html`<p class="soft none">${none}</p>`;
 const byDue = (a, b) => (a.due_date || "9") < (b.due_date || "9") ? -1 : (a.due_date || "9") > (b.due_date || "9") ? 1 : a.number - b.number;
 const stageTasks = m => S.d.tasks.filter(t => t.milestone_id === m.id);
 
-/* ================= my work: one person, every project ================= */
+/* ================= my work: one person, or everyone, in every project ================= */
+const WHAT = { given: ["gave you", ""], date: ["changed the due date of", ""], comment: ["commented on", ""], photo: ["added a photo to", ""], done: ["finished", ""], review: ["finished", " and asks you to check it"], asked: ["asked you to follow up", ""], decided: ["answered", ""] };
+const news = () => S.feed.length > 0 && html`<section class="news"><div class="newshead"><h2>New for you <span class="soft">${Math.max(S.news, S.feed.length)}</span></h2><button class="btn small" data-act="seen">Mark all as read</button></div>
+  ${rows(S.feed.map(n => html`<li><button class="row" ${n.parent_type === "tasks" ? html`data-task="${n.number}"` : html`data-decision="${n.parent_id}"`} data-pid="${n.project_id}"><span class="grow"><b>${nameOf(n.by_id)}</b> ${WHAT[n.what][0]} <b>${n.title}</b>${WHAT[n.what][1]}</span><span class="due">${stamp(n.created_at)}</span></button></li>`))}</section>`;
+const whose = () => can("manager") && html`<div class="seg" role="group" aria-label="Whose work">${[["", "Mine"], ["all", "Everyone"]].map(([k, l]) => html`<button data-whose="${k}" aria-pressed="${F.everyone === !!k ? "true" : "false"}">${l}</button>`)}</div>`;
+const workRow = many => x => html`<li class="ticked">${tick(x)}<button class="row" data-task="${x.number}" data-pid="${x.project_id}"><span class="grow">${x.title}${(many || x.repeat) && html`<small>${[many && x.project, x.repeat && word(REPEAT, x.repeat)].filter(Boolean).join(", ")}</small>`}</span>${(x.priority === "urgent" || x.priority === "high") && html`<span class="tag ${x.priority}">${word(PRIORITY, x.priority)}</span>`}${x.waiting ? html`<span class="tag wait">Waiting</span>` : ""}${dueTag(x)}</button></li>`;
+
+function everyone() {
+  const t = today(), week = addDays(t, 7), row = workRow(new Set(S.team.map(x => x.project_id)).size > 1);
+  const staff = S.users.filter(u => u.active && u.role !== "client"), known = new Set(staff.map(u => u.id));
+  const groups = [...staff.map(u => [u, S.team.filter(x => x.assignee_id === u.id)]), [null, S.team.filter(x => !known.has(x.assignee_id))]].filter(g => g[1].length)
+    .map(([u, l]) => { const soon = l.filter(x => x.due_date && x.due_date <= week); return { u, soon, late: l.filter(isLate).length, now: l.filter(x => x.due_date === t).length, rest: l.filter(x => !soon.includes(x)) }; });
+  const free = staff.filter(u => !groups.some(g => g.u?.id === u.id));
+  return html`${head("Everyone's work", "What is late or due in the next 7 days, person by person, in every project.", whose(), add("task", "Add a task"))}
+  <div class="mine">${groups.map(g => html`<section><h2>${g.u ? face(g.u.id) : ""} ${g.u ? g.u.name : "Nobody yet"} <span class="soft">${[g.late && html`<span class="late">${g.late} late</span>`, g.now && `${g.now} today`].filter(Boolean).map((x, i) => html`${i ? ", " : ""}${x}`)}</span></h2>
+    ${g.soon.length > 0 && rows(g.soon.map(row))}${g.rest.length > 0 && html`<details class="more"><summary>${plural(g.rest.length, g.soon.length ? "more task" : "task")} later or without a date</summary>${rows(g.rest.map(row))}</details>`}</section>`)}
+  ${free.length > 0 && html`<section><h2>Nothing to do</h2><p class="soft none">${free.map(u => u.name).join(", ")}</p></section>`}</div>`;
+}
+
 function mine() {
-  const t = today(), week = addDays(t, 7), open = S.mine.filter(x => x.status !== "done"), many = new Set(S.mine.map(x => x.project_id)).size > 1;
-  const row = x => html`<li class="ticked">${tick(x)}<button class="row" data-task="${x.number}" data-pid="${x.project_id}"><span class="grow">${x.title}${(many || x.repeat) && html`<small>${[many && x.project, x.repeat && word(REPEAT, x.repeat)].filter(Boolean).join(", ")}</small>`}</span>${(x.priority === "urgent" || x.priority === "high") && html`<span class="tag ${x.priority}">${word(PRIORITY, x.priority)}</span>`}${x.waiting ? html`<span class="tag wait">Waiting</span>` : ""}${dueTag(x)}</button></li>`;
+  if (F.everyone && can("manager")) return everyone();
+  const t = today(), week = addDays(t, 7), open = S.mine.filter(x => x.status !== "done"), row = workRow(new Set(S.mine.map(x => x.project_id)).size > 1);
   const groups = [["Late", x => x.due_date && x.due_date < t], ["Today", x => x.due_date === t], ["Next 7 days", x => x.due_date > t && x.due_date <= week], ["Later", x => x.due_date > week], ["No date", x => !x.due_date]].map(([h, f]) => [h, open.filter(f)]).filter(g => g[1].length);
   const done = S.mine.filter(x => x.status === "done" && dayOf(x.completed_at) === t);
-  return html`${head("My work", "Everything given to you, in every project. Tap the circle when a job is finished.")}
-  <div class="mine">${groups.length ? groups.map(([h, l]) => html`<section><h2 class="${h === "Late" ? "late" : ""}">${h} <span class="soft">${l.length}</span></h2>${rows(l.map(row))}</section>`) : empty(done.length ? "All finished. Nothing else is waiting for you." : "Nothing is assigned to you right now.")}
+  return html`${head("My work", "Everything given to you, in every project. Tap the circle when a job is finished.", whose(), add("task", "Add a task"))}
+  <div class="mine">${news()}${groups.length ? groups.map(([h, l]) => html`<section><h2 class="${h === "Late" ? "late" : ""}">${h} <span class="soft">${l.length}</span></h2>${rows(l.map(row))}</section>`) : empty(done.length ? "All finished. Nothing else is waiting for you." : "Nothing is assigned to you right now.")}
   ${done.length > 0 && html`<section><h2>Finished today <span class="soft">${done.length}</span></h2>${rows(done.map(row))}</section>`}</div>`;
 }
 
@@ -47,7 +68,7 @@ function line() {
 
 function overview() {
   const p = S.d.project, t = today(), tasks = S.d.tasks, open = tasks.filter(x => x.status !== "done");
-  const left = p.due_date && p.status !== "complete" ? daysBetween(t, p.due_date) : null;
+  const left = p.due_date && p.status !== "complete" ? daysBetween(t, p.due_date) : null, days = Math.abs(left) === 1 ? "day" : "days";
   const waiting = S.d.decisions.filter(d => !d.decided_at && (isClient() || S.own || d.client_visible));
   const lates = open.filter(isLate).sort(byDue);
   const soon = open.filter(x => !isLate(x) && x.due_date && x.due_date <= addDays(t, 7)).sort(byDue);
@@ -61,7 +82,7 @@ function overview() {
   return html`
   <section class="top"><div><h1 class="title">${p.name}</h1>
     <p class="health ${p.health}"><b>${word(HEALTH, p.health)}</b>${p.health_note && html` <span>${p.health_note}</span>`}</p></div>
-    <div class="actions">${left != null && html`<p class="days"><b>${Math.abs(left)}</b> ${S.own ? (left < 0 ? "days past the end date" : left === 1 ? "day left" : "days left") : left < 0 ? "days past launch date" : left === 1 ? "day to launch" : "days to launch"}<br><span class="soft">${dLong(p.due_date)}</span></p>`}
+    <div class="actions">${left != null && html`<p class="days">${left === 0 ? html`<b>${S.own ? "Ends today" : "Launch day"}</b>` : html`<b>${Math.abs(left)}</b> ${days} ${left < 0 ? (S.own ? "past the end date" : "past launch date") : S.own ? "left" : "to launch"}`}<br><span class="soft">${dLong(p.due_date)}</span></p>`}
     ${can("manager") && html`<button class="btn" data-project="edit">Update project</button>`}</div></section>
   ${line()}
   <div class="cols"><div>
@@ -83,10 +104,10 @@ export function pick() {
 }
 const card = t => {
   const cl = steps(t.id), n = comments("tasks", t.id);
-  return html`<button class="card" data-task="${t.number}" data-id="${t.id}" ${can("member") ? html`draggable="true"` : ""}>
-    <span class="ct">${t.title}</span>
+  return html`<div class="card" data-id="${t.id}" ${can("member") ? html`draggable="true"` : ""}>
+    <a class="ct" href="#/${S.pid}/${S.view}/${t.number}" data-task="${t.number}" draggable="false">${t.title}</a>
     <span class="cm">${(t.priority === "urgent" || t.priority === "high") && html`<span class="tag ${t.priority}">${word(PRIORITY, t.priority)}</span>`}${isBlocked(t) && html`<span class="tag wait">Waiting</span>`}
-    ${dueTag(t)}${t.repeat && html`<span>${word(REPEAT, t.repeat)}</span>`}${cl.length > 0 && html`<span>${cl.filter(c => c.done).length}/${cl.length}</span>`}${n > 0 && html`<span>${plural(n, "comment")}</span>`}<span class="grow"></span>${face(t.assignee_id)}</span></button>`;
+    ${dueTag(t)}${t.repeat && html`<span>${word(REPEAT, t.repeat)}</span>`}${cl.length > 0 && html`<span>${cl.filter(c => c.done).length}/${cl.length}</span>`}${n > 0 && html`<span>${plural(n, "comment")}</span>`}${t.photos > 0 && html`<span>${plural(t.photos, "photo")}</span>`}<span class="hand">${face(t.assignee_id)}${mover(t, "Move")}</span></span></div>`;
 };
 export function taskResults() {
   const list = pick();
@@ -105,7 +126,7 @@ export function taskResults() {
   return html`<div class="scroll"><table class="table tasks"><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Person</th><th>Due</th></tr></thead>
     ${groups.map(([name, ts]) => html`<tbody><tr class="group"><th colspan="5" scope="rowgroup">${name} <span class="soft">${ts.length}</span></th></tr>${ts.map(t => html`<tr>
     <td><button class="link" data-task="${t.number}"><span class="num">${t.number}</span>${t.title}</button>${isBlocked(t) && html` <span class="tag wait">Waiting</span>`}</td>
-    <td class="nowrap">${signal(t.status)} ${word(STATUS, t.status)}</td><td>${word(PRIORITY, t.priority)}</td><td>${t.assignee_id ? nameOf(t.assignee_id) : html`<span class="soft">Nobody</span>`}</td><td class="nowrap">${dueTag(t)}</td></tr>`)}</tbody>`)}</table></div>`;
+    <td class="nowrap">${signal(t.status)} ${mover(t) || word(STATUS, t.status)}</td><td>${word(PRIORITY, t.priority)}</td><td>${t.assignee_id ? nameOf(t.assignee_id) : html`<span class="soft">Nobody</span>`}</td><td class="nowrap">${dueTag(t)}</td></tr>`)}</tbody>`)}</table></div>`;
 }
 const opt = (list, cur) => list.map(([k, l]) => html`<option value="${k}" ${k === cur ? html`selected` : ""}>${l}</option>`);
 function tasks() {
@@ -268,10 +289,10 @@ function report() {
 const ROLE_NOTE = { owner: "Everything, including accounts.", manager: "Everything except accounts.", member: "Tasks, decisions, risks, documents and time. No money.", client: "Only shared items on their own projects. Can comment and answer decisions." };
 function team() {
   const list = S.users.filter(u => u.active), gone = S.users.filter(u => !u.active), boss = can("owner");
-  const row = u => html`<tr class="${u.active ? "" : "faded"}"><td>${boss ? html`<button class="link" data-user="${u.id}">${u.name}</button>` : u.name}${u.id === S.me.id && html` <span class="soft">you</span>`}${u.title && html`<br><span class="soft">${u.title}</span>`}</td><td>${u.email}</td><td>${word(ROLES, u.role)}</td>
+  const row = u => html`<tr class="${u.active ? "" : "faded"}"><td>${boss ? html`<button class="link" data-user="${u.id}">${u.name}</button>` : u.name}${u.id === S.me.id && html` <span class="soft">you</span>`}${u.title && html`<br><span class="soft">${u.title}</span>`}</td><td>${showLogin(u.email)}</td><td>${word(ROLES, u.role)}</td>
     <td class="n">${S.d ? S.d.tasks.filter(t => t.assignee_id === u.id && t.status !== "done").length : ""}</td><td>${!u.active ? "Removed" : u.joined ? "Active" : html`<span class="tag wait">Has not joined</span>`}</td></tr>`;
   return html`${head("People", "", boss && add("person", "Add a person"))}
-  <div class="scroll"><table class="table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th class="n">Open tasks</th><th>Account</th></tr></thead><tbody>${list.map(row)}${boss && gone.map(row)}</tbody></table></div>
+  <div class="scroll"><table class="table"><thead><tr><th>Name</th><th>Signs in with</th><th>Role</th><th class="n">Open tasks</th><th>Account</th></tr></thead><tbody>${list.map(row)}${boss && gone.map(row)}</tbody></table></div>
   <section class="after"><h2>What each role can do</h2><dl class="roles">${ROLES.map(([k, l]) => html`<div><dt>${l}</dt><dd>${ROLE_NOTE[k]}</dd></div>`)}</dl></section>`;
 }
 

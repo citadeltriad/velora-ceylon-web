@@ -16,13 +16,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Cinzel:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <!-- fetched together, or a slow phone would wait for them one after another -->
-<link rel="modulepreload" href="lib.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="views.js"><link rel="modulepreload" href="forms.js"><link rel="modulepreload" href="dialogs.js"><link rel="modulepreload" href="auth.js">
+<link rel="modulepreload" href="lib.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="views.js"><link rel="modulepreload" href="forms.js"><link rel="modulepreload" href="dialogs.js"><link rel="modulepreload" href="photos.js"><link rel="modulepreload" href="login.js"><link rel="modulepreload" href="auth.js">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <div id="app"><p class="loading">Opening the office…</p></div>
 <dialog id="panel" class="panel" aria-label="Details"></dialog>
 <dialog id="form" class="formbox"></dialog>
+<dialog id="photo" class="viewer" aria-label="Photo"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>This page needs JavaScript.</noscript>
 </body>

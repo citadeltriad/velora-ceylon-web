@@ -1,6 +1,6 @@
 import { api, today, $ } from "./lib.js";
 
-export const S = { me: null, projects: [], users: [], project_clients: [], pid: null, d: null, view: "overview", item: null, mine: [] };
+export const S = { me: null, projects: [], users: [], project_clients: [], pid: null, d: null, view: "overview", item: null, mine: [], team: [], feed: [], news: 0 };
 const RANK = { client: 0, member: 1, manager: 2, owner: 3 };
 export const can = role => RANK[S.me.role] >= RANK[role];
 export const isClient = () => S.me.role === "client";
@@ -30,24 +30,28 @@ export const isLate = t => t.status !== "done" && t.due_date && t.due_date < tod
 export const comments = (type, id) => S.d.comment_counts.find(c => c.parent_type === type && c.parent_id === id)?.n || 0;
 export const riskScore = r => r.likelihood * r.impact;
 
-export async function loadMe() { Object.assign(S, await api("GET", "/me")); S.me = S.user;
+let meText = "";
+export async function loadMe() { const d = await api("GET", "/me"); Object.assign(S, d); S.me = d.user; meText = JSON.stringify([d.users, d.projects, d.project_clients, d.news]);
   if (S.own) { // the estate's own office has no clients
     ROLES.splice(0, ROLES.length, ["owner", "Owner"], ["manager", "Manager"], ["member", "Staff"]);
     DOC_KIND.splice(0, DOC_KIND.length, ["brief", "Plans"], ["contract", "Contracts and quotes"], ["content", "Photos and text"], ["design", "Drawings"], ["build", "Building and repairs"], ["other", "Other"]);
   }
 }
-let lastMe = "";
-/** Picks up new colleagues and projects. Returns true when something changed. */
-export async function checkMe() {
-  await loadMe();
-  const text = JSON.stringify([S.users, S.projects, S.project_clients]), changed = !!lastMe && text !== lastMe;
-  lastMe = text;
-  return changed;
+/** Picks up new colleagues, projects and news. Returns true when something changed. */
+export async function checkMe() { const was = meText; await loadMe(); return meText !== was; }
+/** My work: my own jobs and what is new for me, or everyone's jobs. */
+export async function loadMine(all) {
+  const was = JSON.stringify([S.mine, S.feed, S.team]);
+  if (all) S.team = await api("GET", "/team"); else [S.mine, S.feed] = await Promise.all([api("GET", "/mine"), api("GET", "/news").catch(() => [])]);
+  return JSON.stringify([S.mine, S.feed, S.team]) !== was;
 }
-export async function loadMine() {
-  const mine = await api("GET", "/mine"), changed = JSON.stringify(mine) !== JSON.stringify(S.mine);
-  S.mine = mine;
-  return changed;
+/** Takes one item, or everything, off "New for you". */
+export async function seen(id) {
+  if (!S.news) return false;
+  const was = S.news;
+  S.news = (await api("POST", "/news/seen", id ? { parent_id: id } : {})).news;
+  S.feed = id ? S.feed.filter(n => n.parent_id !== id) : [];
+  return S.news !== was;
 }
 let last = "", asked = 0;
 /** Loads the open project. Returns true when something changed. */
@@ -61,4 +65,5 @@ export async function loadProject() {
   if (i >= 0) S.projects[i] = d.project;
   return changed;
 }
-export const busy = () => $("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+/** Someone is typing or choosing, so the page must not be redrawn. A list that was just used stays focused, but is idle. */
+export const busy = () => { const el = document.activeElement; return !!$("dialog[open]") || (/^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName) && !el.dataset.idle); };

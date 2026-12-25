@@ -3,6 +3,8 @@ class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const show = v => v == null || v === false || v === true ? "" : v instanceof Safe ? v.s : Array.isArray(v) ? v.map(show).join("") : String(v).replace(/[&<>"']/g, c => MAP[c]);
 export const html = (parts, ...values) => new Safe(parts.reduce((out, s, i) => out + s + (i < values.length ? show(values[i]) : ""), ""));
+/** Text with the web addresses in it turned into links. */
+export const linked = s => String(s ?? "").split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/i).map((x, i) => (i % 2 ? html`<a href="${x}" target="_blank" rel="noopener noreferrer">${x}</a>` : x));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const fill = (el, content) => { if (el) el.innerHTML = show(content); };
 
@@ -45,7 +47,7 @@ export function due(s) {
 /* ---- money in cents, time in minutes ---- */
 export const lkr = c => { const v = c / 100; return (v < 0 ? "−" : "") + "LKR " + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
 export function readMoney(s) {
-  const t = String(s).replace(/lkr|rs\.?|[,\s]/gi, "");
+  const t = String(s).replace(/lkr|rs\.?|[,\s]/gi, "").replace(/\/[=-]$/, ""); // 45,000/= and 45,000/- are common here
   if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new ApiError("Write the amount in rupees, like 45,000.", 400);
   return Math.round(Number(t) * 100);
 }
@@ -65,7 +67,7 @@ let timer;
 const el = $("#toast"); // kept here because redrawing a dialog can take the element off the page
 export function toast(message, bad, undo) {
   // a dialog sits above the page, so the message has to move into it to be seen
-  ($("dialog#form[open]") || $("dialog#panel[open]") || document.body).append(el);
+  ($("dialog#photo[open]") || $("dialog#form[open]") || $("dialog#panel[open]") || document.body).append(el);
   el.textContent = message; el.className = "show" + (bad ? " bad" : "") + (undo ? " can" : "");
   if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.addEventListener("click", () => { el.className = ""; undo(); }); el.append(b); }
   clearTimeout(timer); timer = setTimeout(() => { el.className = ""; }, bad || undo ? 7000 : 3000);

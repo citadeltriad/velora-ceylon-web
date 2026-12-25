@@ -117,6 +117,22 @@ export const MIGRATIONS = [
     `DROP INDEX comments_project`,
     `CREATE INDEX comments_project ON comments(project_id, parent_type, parent_id, client_visible)`,
   ],
+  [
+    // Pictures are shrunk in the browser and kept as base64 JPEG, a small one for the list and a large one to look at.
+    // They come last in the row, so reading who and when never touches them.
+    `CREATE TABLE photos (
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL, small TEXT NOT NULL, large TEXT NOT NULL)`,
+    `CREATE INDEX photos_task ON photos(task_id, created_at)`,
+    `ALTER TABLE tasks ADD COLUMN photos INTEGER NOT NULL DEFAULT 0`,
+    // What someone has not looked at yet. A row is deleted once it is seen, and only the latest of its kind is kept for each item.
+    `CREATE TABLE news (
+      parent_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      what TEXT NOT NULL CHECK (what IN ('given','date','comment','photo','done','review','asked','decided')),
+      parent_type TEXT NOT NULL CHECK (parent_type IN ('tasks','decisions')), by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL, PRIMARY KEY (parent_id, user_id, what))`,
+    `CREATE INDEX news_user ON news(user_id, created_at)`,
+  ],
 ];
 
 let ready = false; // only ever flips to true once the database is known to be current
