@@ -11,10 +11,10 @@
     // only the API runs code; every page and image is still served directly
     "run_worker_first": ["/manage/api/*"]
   },
-  // Run the API beside its database, which is in North America (measured Dec 2026): one long trip per tap instead of one per query.
-  "placement": { "region": "aws:us-east-1" },
-  // No database_id on purpose: Wrangler creates the database on the first deploy and keeps it linked afterwards.
-  "d1_databases": [{ "binding": "DB", "database_name": "velora-estate-office" }],
+  // Run the API beside its database, which was created in Asia-Pacific (Dec 2026): one trip per tap instead of one per query.
+  "placement": { "region": "aws:ap-southeast-1" },
+  // Created by hand in the dashboard, because a database keeps the region it is born in. The first one, velora-estate-office, is empty and no longer used.
+  "d1_databases": [{ "binding": "DB", "database_name": "velora-estate-office-asia", "database_id": "9f531d07-4e40-4645-aa6d-ac55fb3b808b" }],
   "vars": {
     // SHA-256 of the one-time setup code. The code itself is not in this repository.
     "SETUP_CODE_HASH": "ab8868c10772d272d5eccc68fa54f35fd920f9c038364a92b8fca8071e7eca57"

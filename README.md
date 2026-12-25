@@ -55,13 +55,13 @@ Project management for the team and the client: overview, tasks (board and list)
 - `worker/`: the API at `/manage/api`. `index.js` (addresses and permissions), `auth.js` (sign-in, invitations, accounts), `schema.js` (database), `seed.js` (the launch plan from the client brief)
 - `tests/`: `node --test tests/*.test.mjs` starts throwaway copies of both offices and checks permissions, sign-in, news, photos and data rules
 
-**Database.** Cloudflare D1. The first deploy creates it (`velora-estate-office`), and the Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office --remote --output backup.sql`.
+**Database.** Cloudflare D1. `velora-estate-office-asia`, created in the dashboard in Asia-Pacific and named by its ID in `wrangler.jsonc`. The Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office-asia --remote --output backup.sql`.
 
-Cloudflare also keeps every past minute of both databases, for 7 days on its free plan and 30 days on the paid one. To go back: `npx wrangler d1 time-travel restore estate-office --timestamp=2026-12-23T10:00:00Z` (or `velora-estate-office`). It replaces the whole database, so export first.
+Cloudflare also keeps every past minute of both databases, for 7 days on its free plan and 30 days on the paid one. To go back: `npx wrangler d1 time-travel restore estate-office-asia --timestamp=2026-12-23T10:00:00Z` (or `velora-estate-office-asia`). It replaces the whole database, so export first.
 
 **Limits of the free plan.** The databases of one Cloudflare account may read 5 million rows a day together. After that every request fails until midnight UTC (05:30 in Sri Lanka). Loading a project with 750 tasks reads about 8,000 rows, so an open page asks only `GET /rev` every 30 seconds (3 rows) and loads the rest when that number has gone up. Every saved change raises it: keep that when you add an address to `worker/index.js`. An address marked `"quiet"` does not, because it only matters to the person who called it.
 
-**Where it runs.** `placement` in both `wrangler.jsonc` files runs the API beside the databases, which are in North America. If they are recreated in Asia, change the region to `aws:ap-southeast-1`.
+**Where it runs.** Both databases are in Asia-Pacific, near Sri Lanka, and `placement` in both `wrangler.jsonc` files runs the API beside them, in Singapore. A database cannot move: to change the region, create a new one there, copy the data with `d1 export` and `d1 execute --file`, and change the ID and the placement. The first two, `estate-office` and `velora-estate-office` in North America, were never used and can be deleted.
 
 **First account.** Open `/manage/#/setup/<setup code>` once. The code is not in this repository, only its SHA-256 in `wrangler.jsonc` (`SETUP_CODE_HASH`). It stops working as soon as an owner exists. To make a new code, replace the hash: `printf %s "new code" | sha256sum`.
 
