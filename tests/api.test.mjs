@@ -61,6 +61,8 @@ test("a client sees only shared work, and never the private name", async () => {
   await client.no(403, "PATCH", "/tasks/" + shared.id, { status: "done" });
   await client.no(403, "POST", `/projects/${pid}/tasks`, { title: "x" });
   await client.no(403, "DELETE", "/tasks/" + shared.id);
+  assert.ok(!("photos" in shared)); await client.no(403, "GET", `/tasks/${shared.id}/photos`); await client.no(403, "POST", `/tasks/${shared.id}/photos`, { small: "x", large: "x" });
+  await client.no(403, "GET", "/photos/any/large"); await client.no(403, "GET", "/news"); await client.no(403, "GET", "/team"); assert.equal((await client.ok("GET", "/me")).news, 0);
   await member.ok("POST", "/comments/tasks/" + shared.id, { body: "team only" });
   await member.ok("POST", "/comments/tasks/" + shared.id, { body: "for you", client_visible: true });
   await client.ok("POST", "/comments/tasks/" + shared.id, { body: "thanks" });

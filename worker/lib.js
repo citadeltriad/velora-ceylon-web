@@ -1,3 +1,5 @@
+import { loginName } from "../manage/login.js";
+
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -23,10 +25,15 @@ export async function hashKey(key, salt) {
 }
 export const checkKey = key => (typeof key === "string" && /^[0-9a-f]{64}$/.test(key) ? key : fail(400, "The password could not be read. Reload the page and try again."));
 
-export const cleanEmail = v => {
-  const e = String(v ?? "").trim().toLowerCase();
-  return e.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : fail(400, "Enter a valid email address.");
+/** An email address or a phone number. Both are kept in the column called email. */
+export const cleanLogin = v => loginName(v) || fail(400, "Enter an email address, or a phone number like 077 123 4567.");
+
+/** A JPEG as base64 text, up to `max` characters. */
+export const jpeg = max => v => {
+  if (typeof v !== "string" || !v.startsWith("/9j/") || v.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(v)) fail(400, "That picture could not be read. Try another one.");
+  return v.length <= max ? v : fail(413, "That picture is too large.");
 };
+export const bytes = b64 => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(b64) : Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
 
 /* ---- field checks: each takes (value, label) and returns the clean value or fails with a plain message ---- */
 export const str = (max, required) => (v, label) => {
@@ -39,6 +46,7 @@ export const date = (v, label) => {
   if (v == null || v === "") return null;
   const d = new Date(v + "T00:00:00Z");
   if (!/^\d{4}-\d\d-\d\d$/.test(v) || isNaN(d) || d.toISOString().slice(0, 10) !== v) fail(400, `${label} is not a valid date.`);
+  if (v < "2000" || v >= "2101") fail(400, `${label} needs a year between 2000 and 2100.`); // 0026 would stretch the timeline over 2,000 years
   return v;
 };
 export const whole = (min, max, optional) => (v, label) => {

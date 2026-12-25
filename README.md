@@ -51,11 +51,17 @@ npx wrangler dev   # with the Estate Office and a local database
 
 Project management for the team and the client: overview, tasks (board and list), timeline with dependencies, calendar, decisions, documents, risks, money in LKR, reports and people. Plain JavaScript, no build step, no packages.
 
-- `manage/`: the pages. `app.js` (addresses, clicks, board dragging), `views.js` (each page), `dialogs.js` (forms and panels), `forms.js`, `store.js`, `auth.js`, `lib.js`, `style.css`
+- `manage/`: the pages. `app.js` (addresses, clicks, board dragging), `views.js` (each page), `dialogs.js` (forms and panels), `photos.js`, `forms.js`, `store.js`, `auth.js`, `login.js`, `lib.js`, `style.css`
 - `worker/`: the API at `/manage/api`. `index.js` (addresses and permissions), `auth.js` (sign-in, invitations, accounts), `schema.js` (database), `seed.js` (the launch plan from the client brief)
-- `tests/`: `node --test tests/api.test.mjs` starts a throwaway copy and checks permissions, sign-in and data rules
+- `tests/`: `node --test tests/*.test.mjs` starts throwaway copies of both offices and checks permissions, sign-in, news, photos and data rules
 
-**Database.** Cloudflare D1. The first deploy creates it (`velora-estate-office`), and the Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office --remote --output backup.sql`.
+**Database.** Cloudflare D1. `velora-estate-office-asia`, created in the dashboard in Asia-Pacific and named by its ID in `wrangler.jsonc`. The Worker creates its tables on the first visit. To change the schema, add a new entry to `MIGRATIONS` in `worker/schema.js`; never edit one that is live. To take a backup: `npx wrangler d1 export velora-estate-office-asia --remote --output backup.sql`.
+
+Cloudflare also keeps every past minute of both databases, for 7 days on its free plan and 30 days on the paid one. To go back: `npx wrangler d1 time-travel restore estate-office-asia --timestamp=2026-12-23T10:00:00Z` (or `velora-estate-office-asia`). It replaces the whole database, so export first.
+
+**Limits of the free plan.** The databases of one Cloudflare account may read 5 million rows a day together. After that every request fails until midnight UTC (05:30 in Sri Lanka). Loading a project with 750 tasks reads about 8,000 rows, so an open page asks only `GET /rev` every 30 seconds (3 rows) and loads the rest when that number has gone up. Every saved change raises it: keep that when you add an address to `worker/index.js`. An address marked `"quiet"` does not, because it only matters to the person who called it.
+
+**Where it runs.** Both databases are in Asia-Pacific, near Sri Lanka, and `placement` in both `wrangler.jsonc` files runs the API beside them, in Singapore. A database cannot move: to change the region, create a new one there, copy the data with `d1 export` and `d1 execute --file`, and change the ID and the placement. The first two, `estate-office` and `velora-estate-office` in North America, were never used and can be deleted.
 
 **First account.** Open `/manage/#/setup/<setup code>` once. The code is not in this repository, only its SHA-256 in `wrangler.jsonc` (`SETUP_CODE_HASH`). It stops working as soon as an owner exists. To make a new code, replace the hash: `printf %s "new code" | sha256sum`.
 
@@ -63,13 +69,19 @@ Project management for the team and the client: overview, tasks (board and list)
 
 **The client's view of the name.** Client accounts and client reports show the project's "Name the client sees", not its real name. The web address still contains "velora" until the site moves to its own domain.
 
-**The estate's own office.** `estate/wrangler.jsonc` deploys the same program a second time as the Worker `estate-office`, for the owners of the estate and their staff. It has its own address, database, accounts and setup code, opens with one empty project, has no client accounts, and never loads the launch plan or serves the public site. Its roles are Owner, Manager and Staff. In Cloudflare it is a second Worker connected to this repository, with the root directory `/estate`. Test: `node --test tests/estate.test.mjs`.
+**The estate's own office.** `estate/wrangler.jsonc` deploys the same program a second time as the Worker `estate-office`, for the owners of the estate and their staff. It has its own address, database, accounts and setup code, opens with one empty project, has no client accounts, and never loads the launch plan or serves the public site. Its roles are Owner, Manager and Staff. In Cloudflare it is a second Worker connected to this repository, with the root directory `/estate`.
 
 **Repeating jobs.** A task can repeat daily, Monday to Friday, weekly or monthly (`worker/repeat.js`). Marking it done adds the next one, with the same person, stage and steps. The next date is always ahead of today in Sri Lanka. Finished repeats leave the pages after 30 days but stay in the database.
 
+**Photos.** Tasks hold up to 20 photos each, for the team only: clients never see them. The browser makes a picture small before sending it (at most 1,440 pixels and about 300 KB, without the place where it was taken), so a weak line can carry it. They are kept in the database as text, in the `photos` table, because that needs nothing else to be switched on in Cloudflare. A free database holds 500 MB and stops at that point, so photos are refused from 400 MB, which is more than 1,000 pictures. On the paid plan a database holds 10 GB: add a `PHOTO_SPACE_MB` variable (such as `"9000"`) to the `vars` in `wrangler.jsonc`.
+
+**New for you.** My work begins with what happened since someone last looked: jobs given to them, changed due dates, comments, photos, finished work and answers. A number on My work and on the Menu button shows how many. Opening an item takes it off the list, and anything older than 30 days goes by itself. Managers and owners can switch My work to everyone's work. Nothing is sent by email or to the phone.
+
 **On a phone.** The menu has "Add to home screen", which gives the office its own icon and opens it like an app. People stay signed in for 60 days after they last opened it.
 
-**Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in.
+**Signing in.** With an email address or a phone number. Numbers are written one way, `+94771234567`, by `manage/login.js`, which both the browser and the Worker use. Do not change how it writes them: the password is mixed with that text, so people could no longer sign in.
+
+**Passwords.** Stretched in the browser (PBKDF2, 600,000 rounds) and hashed again with a salt in the Worker, so the Worker stays within the free plan's CPU limit. There is no email service: owners send invitation and new-password links themselves. Keep at least two owners, because only an owner can help another owner back in. Turning an account off asks who takes over the open tasks, with the repeating ones, and the open decisions and risks.
 
 Branch previews have no database, so `/manage` shows a notice there.
 

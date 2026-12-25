@@ -1,8 +1,11 @@
-import { fail, uid, now, randomToken, sha256, sameText, hashKey, checkKey, cleanEmail, str, oneOf, flag, date } from "./lib.js";
+import { fail, uid, now, randomToken, sha256, sameText, hashKey, checkKey, cleanLogin, str, oneOf, flag, date } from "./lib.js";
 import { seedLaunchPlan, seedEstate } from "./seed.js";
 
 /** The estate's own office (estate/wrangler.jsonc): separate database, no client accounts, and nothing from the launch plan. */
 export const isOwn = env => env.SPACE === "estate";
+
+/** Tells open pages that something changed (see GET /rev). */
+export const BUMP = `UPDATE office SET rev = rev + 1`;
 
 const COOKIE = "__Secure-estate_office";
 const SESSION_DAYS = 60, INVITE_DAYS = 7;
@@ -33,6 +36,7 @@ export async function renewSession(request, db) {
   // at most one write a day per device
   const done = await db.prepare(`UPDATE sessions SET expires_at = ? WHERE token_hash = ? AND expires_at < ?`)
     .bind(inDays(SESSION_DAYS), await sha256(token), inDays(SESSION_DAYS - 1)).run();
+  if (done.meta.changes) await db.prepare(`DELETE FROM news WHERE created_at < ?`).bind(inDays(-30)).run();
   return done.meta.changes ? { "Set-Cookie": cookie(token, SESSION_DAYS * 86400) } : {};
 }
 
@@ -55,7 +59,7 @@ const recordFailure = (db, limits) => db.batch([
 ]);
 
 export async function signIn(request, db, body) {
-  const email = cleanEmail(body.email), key = checkKey(body.key);
+  const email = cleanLogin(body.email), key = checkKey(body.key);
   const ip = request.headers.get("CF-Connecting-IP") || "local";
   const limits = [[`pair:${ip}:${email}`, 8], [`ip:${ip}`, 40], [`email:${email}`, 60]];
   if (await tooMany(db, limits)) fail(429, "Too many attempts. Wait 15 minutes, then try again.");
@@ -64,7 +68,7 @@ export async function signIn(request, db, body) {
   const got = await hashKey(key, u?.pass_salt || "no-account");
   if (!u?.pass_hash || !u.active || !sameText(got, u.pass_hash)) {
     await recordFailure(db, limits);
-    fail(401, "That email and password do not match an account.");
+    fail(401, "That sign-in name and password do not match an account.");
   }
   await db.prepare(`DELETE FROM login_failures WHERE key = ?`).bind(limits[0][0]).run();
   return { body: { ok: true }, headers: await startSession(db, u.id) };
@@ -76,7 +80,7 @@ export const needsSetup = async db => !(await db.prepare(`SELECT 1 FROM users LI
 export async function setUp(db, env, body) {
   if (!(await needsSetup(db))) fail(409, "This office is already set up. Sign in instead.");
   if (!env.SETUP_CODE_HASH || !sameText(await sha256(String(body.code ?? "")), env.SETUP_CODE_HASH)) fail(403, "This setup link is not valid.");
-  const email = cleanEmail(body.email), name = str(80, true)(body.name, "Name"), key = checkKey(body.key);
+  const email = cleanLogin(body.email), name = str(80, true)(body.name, "Name"), key = checkKey(body.key);
   const own = isOwn(env), start = own || date(body.start_date, "Start date") || fail(400, "Choose the day week one starts.");
   const id = uid(), salt = randomToken();
   const made = await db.prepare(`INSERT INTO users (id, email, name, title, role, pass_salt, pass_hash, created_at)
@@ -112,11 +116,12 @@ export async function acceptInvite(db, body) {
   await db.batch([
     db.prepare(`UPDATE users SET pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(salt, hash, used.user_id),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(used.user_id),
+    db.prepare(BUMP),
   ]);
   return { body: { ok: true }, headers: await startSession(db, used.user_id) };
 }
 
-const freeEmail = async (db, email) => { if (await db.prepare(`SELECT 1 FROM users WHERE email = ?`).bind(email).first()) fail(409, "Someone with that email already has an account."); };
+const freeEmail = async (db, email) => { if (await db.prepare(`SELECT 1 FROM users WHERE email = ?`).bind(email).first()) fail(409, "Someone already signs in with that email or phone number."); };
 
 export async function changePassword(db, user, body) {
   const u = await db.prepare(`SELECT pass_salt, pass_hash FROM users WHERE id = ?`).bind(user.id).first();
@@ -127,11 +132,12 @@ export async function changePassword(db, user, body) {
     fail(400, "Your current password is not right.");
   }
   // the browser mixes the email into the password, so a new email always comes with a new key
-  const salt = randomToken(), email = "email" in body ? cleanEmail(body.email) : user.email;
+  const salt = randomToken(), email = "email" in body ? cleanLogin(body.email) : user.email;
   if (email !== user.email) await freeEmail(db, email);
   await db.batch([
     db.prepare(`UPDATE users SET email = ?, pass_salt = ?, pass_hash = ? WHERE id = ?`).bind(email, salt, await hashKey(checkKey(body.key), salt), user.id),
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
+    db.prepare(`DELETE FROM invites WHERE user_id = ?`).bind(user.id), // a password link sent earlier stops working too
   ]);
   return { body: { ok: true }, headers: await startSession(db, user.id) };
 }
@@ -148,10 +154,10 @@ async function setClientProjects(db, userId, role, ids) {
 }
 
 export async function addUser(db, me, body, own) {
-  const email = cleanEmail(body.email), role = (own ? OWN_ROLE : ROLE)(body.role, "Role"), id = uid();
+  const email = cleanLogin(body.email), role = (own ? OWN_ROLE : ROLE)(body.role, "Role"), id = uid();
   const made = await db.prepare(`INSERT INTO users (id, email, name, title, role, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (email) DO NOTHING`)
     .bind(id, email, str(80, true)(body.name, "Name"), str(80)(body.title, "Job title"), role, now()).run();
-  if (!made.meta.changes) fail(409, "Someone with that email already has an account.");
+  if (!made.meta.changes) fail(409, "Someone already signs in with that email or phone number.");
   await setClientProjects(db, id, role, body.project_ids);
   return { body: { id, token: await makeInvite(db, id) } };
 }
@@ -164,11 +170,13 @@ export async function updateUser(db, me, id, body, own) {
     role: "role" in body ? (own ? OWN_ROLE : ROLE)(body.role, "Role") : u.role,
     active: "active" in body ? flag(body.active) : u.active,
   };
-  const email = "email" in body ? cleanEmail(body.email) : u.email, moved = email !== u.email;
+  const email = "email" in body ? cleanLogin(body.email) : u.email, moved = email !== u.email;
   if (moved) {
-    if (id === me.id) fail(400, "Change your own email under Email and password.");
+    if (id === me.id) fail(400, "Change your own under Sign-in and password.");
     await freeEmail(db, email);
   }
+  const leaving = u.active && !next.active, heir = leaving && body.hand_to ? String(body.hand_to) : null;
+  if (heir && !(await db.prepare(`SELECT 1 FROM users WHERE id = ? AND id <> ? AND active = 1 AND role <> 'client'`).bind(heir, id).first())) fail(400, "Choose someone with an active account to take over the tasks.");
   // one statement, so two owners removing each other at the same moment cannot leave the office without one
   const done = await db.prepare(`UPDATE users SET name = ?1, title = ?2, role = ?3, active = ?4 WHERE id = ?5
     AND ((?3 = 'owner' AND ?4 = 1) OR EXISTS (SELECT 1 FROM users WHERE role = 'owner' AND active = 1 AND pass_hash IS NOT NULL AND id <> ?5))`)
@@ -178,6 +186,14 @@ export async function updateUser(db, me, id, body, own) {
   if (!next.active) await db.batch([
     db.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(id),
     db.prepare(`DELETE FROM invites WHERE user_id = ?`).bind(id),
+    // otherwise their jobs, and every repeat of them, would wait for someone who no longer signs in
+    ...(leaving ? [
+      ...(heir ? [db.prepare(`INSERT OR REPLACE INTO news (parent_id, user_id, what, parent_type, by_id, created_at) SELECT id, ?1, 'given', 'tasks', ?2, ?3 FROM tasks WHERE assignee_id = ?4 AND status <> 'done' AND ?1 <> ?2`).bind(heir, me.id, now(), id)] : []),
+      db.prepare(`UPDATE tasks SET assignee_id = ?, updated_at = ? WHERE assignee_id = ? AND status <> 'done'`).bind(heir, now(), id),
+      db.prepare(`UPDATE decisions SET owner_id = ? WHERE owner_id = ? AND decided_at IS NULL`).bind(heir, id),
+      db.prepare(`UPDATE risks SET owner_id = ? WHERE owner_id = ? AND status <> 'closed'`).bind(heir, id),
+      db.prepare(`DELETE FROM news WHERE user_id = ?`).bind(id),
+    ] : []),
   ]);
   if (!moved) return { body: { ok: true } };
   // the old password only works with the old email, so they choose a new one from a fresh link

@@ -4,10 +4,16 @@
   "name": "estate-office",
   "compatibility_date": "2025-11-01",
   "main": "../worker/index.js",
-  // every request goes through the Worker, which serves the office and nothing else from this repository
-  "assets": { "directory": "..", "binding": "ASSETS", "html_handling": "auto-trailing-slash", "run_worker_first": true },
-  // created on the first deploy, like the other one
-  "d1_databases": [{ "binding": "DB", "database_name": "estate-office" }],
+  // The office's own files (the "!" rules) come straight from the nearest data centre.
+  // Everything else goes through the Worker, which refuses it, so the public site in this repository stays out of reach.
+  "assets": {
+    "directory": "..", "binding": "ASSETS", "html_handling": "auto-trailing-slash",
+    "run_worker_first": ["/*", "!/manage/", "!/manage/*.js", "!/manage/*.css", "!/manage/*.svg", "!/manage/*.png", "!/manage/*.webmanifest", "!/img/dawn.webp"]
+  },
+  // Run the API beside its database, which was created in Asia-Pacific (Dec 2026): one trip per tap instead of one per query.
+  "placement": { "region": "aws:ap-southeast-1" },
+  // created by hand in the dashboard, like the other one
+  "d1_databases": [{ "binding": "DB", "database_name": "estate-office-asia", "database_id": "3717eb55-e778-4b88-aa56-f69a84d03cb2" }],
   "vars": {
     "SPACE": "estate",
     // SHA-256 of the one-time setup code. The code itself is not in this repository.

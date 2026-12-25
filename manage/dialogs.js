@@ -1,9 +1,11 @@
-import { html, $, fill, api, toast, today, due, dShort, stamp, hours, readHours, readMoney } from "./lib.js";
+import { html, $, fill, api, toast, linked, today, due, dShort, stamp, hours, readHours, readMoney } from "./lib.js";
 import { openForm } from "./forms.js";
+import { drawPhotos, onPhotos } from "./photos.js";
+import { loginName, showLogin, isPhone } from "./login.js";
 import { S, can, isClient, STATUS, PRIORITY, REPEAT, HEALTH, PROJECT_STATUS, ROLES, LEVEL, RISK_STATUS, DOC_KIND, COST_STATUS, PAY_STATUS, word, nameOf, person, people, task, steps, blockers, loadMe } from "./store.js";
 
 let refresh; // set by app.js: reload the project and redraw the page behind the dialog
-export const onRefresh = f => { refresh = f; };
+export const onRefresh = f => { refresh = f; onPhotos(f); };
 
 const shareHint = "Clients on this project can read it and comment.";
 const who = (label, keep) => [["", label], ...people(keep).map(u => [u.id, u.name])];
@@ -53,14 +55,15 @@ export function projectForm(edit) {
 }
 
 /* ================= accounts ================= */
-function showLink(name, token, fresh) {
+function showLink(name, token, fresh, login) {
   const url = `${location.origin}${location.pathname}#/invite/${token}`;
   openForm({ title: fresh ? `Invite ${name}` : `New link for ${name}`, intro: "Send this link to them. It works once, for 7 days, and lets them choose a password. It is not shown again.", fields: [["url", "Link", "text", { value: url }]] });
   const input = $("#form input"); input.readOnly = true; input.select();
   const b = document.createElement("button"); b.type = "button"; b.className = "btn main"; b.textContent = "Copy link";
   b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch { input.select(); toast("Press Ctrl+C to copy the link.", true); } });
   const w = document.createElement("a"); w.className = "btn"; w.textContent = "Send on WhatsApp"; w.target = "_blank"; w.rel = "noopener noreferrer";
-  w.href = "https://wa.me/?text=" + encodeURIComponent(`Hello ${name}, here is your ${fresh ? "invitation to the Estate Office" : "new password link for the Estate Office"}. Open it and choose a password. The link works once, for 7 days.\n${url}`);
+  const to = loginName(login);
+  w.href = `https://wa.me/${isPhone(to) ? to.slice(1) : ""}?text=` + encodeURIComponent(`Hello ${name}, here is your ${fresh ? "invitation to the Estate Office" : "new password link for the Estate Office"}. Open it and choose a password. The link works once, for 7 days.\n${url}`);
   $("#form footer").append(w, b);
 }
 
@@ -74,34 +77,37 @@ export function installHelp() {
 }
 export function userForm(id) {
   const u = id && person(id), live = S.projects.filter(p => !p.archived);
-  const values = u ? { ...u, project_ids: S.project_clients.filter(c => c.user_id === id).map(c => c.project_id) } : { role: "member", project_ids: live.length === 1 ? [live[0].id] : [] };
+  const values = u ? { ...u, email: showLogin(u.email), project_ids: S.project_clients.filter(c => c.user_id === id).map(c => c.project_id) } : { role: "member", project_ids: live.length === 1 ? [live[0].id] : [] };
   openForm({
     title: u ? u.name : "Add a person", values, button: u ? "Save changes" : "Create invitation", done: u && "Changes saved",
-    fields: [["name", "Name", "text", { required: true, max: 80, auto: "off" }], ...(id === S.me.id ? [] : [["email", "Email", "email", { required: true, auto: "off", hint: u ? "If you change it, they need a new link to choose a password again." : "They sign in with this. Nothing is sent to it." }]]), ["title", "Job title", "text", { max: 80, auto: "off" }],
-      ["role", "Role", "select", { options: ROLES }], ["project_ids", "Projects this client can see", "checks", { options: live.map(p => [p.id, p.name]) }], ...(u ? [["active", "Account is active", "check", { hint: "Turn this off to sign them out and block the account." }]] : [])],
+    fields: [["name", "Name", "text", { required: true, max: 80, auto: "off" }], ...(id === S.me.id ? [] : [["email", "Email or phone number", "text", { required: true, max: 200, auto: "off", hint: u ? "They sign in with this. If you change it, they need a new link to choose a password again." : "They sign in with this. Nothing is sent to it." }]]), ["title", "Job title", "text", { max: 80, auto: "off" }],
+      ["role", "Role", "select", { options: ROLES }], ["project_ids", "Projects this client can see", "checks", { options: live.map(p => [p.id, p.name]) }], ...(u ? [["active", "Account is active", "check", { hint: "Turn this off to sign them out and block the account." }]] : []),
+      ...(u?.active ? [["hand_to", "Give their open tasks to", "select", { options: [["", "Nobody yet"], ...S.users.filter(x => x.active && x.role !== "client" && x.id !== id).map(x => [x.id, x.name])], hint: "In every project, with the repeating ones, and any open decisions and risks." }]] : [])],
     save: async v => {
-      if (u) { const r = await api("PATCH", "/users/" + id, v); await loadMe(); await refresh(); return r.token && (() => showLink(v.name, r.token, !u.joined)); }
+      if (u) { const r = await api("PATCH", "/users/" + id, v); await loadMe(); await refresh(); return r.token && (() => showLink(v.name, r.token, !u.joined, v.email)); }
       const r = await api("POST", "/users", v);
       await loadMe(); await refresh();
-      return () => showLink(v.name, r.token, true);
+      return () => showLink(v.name, r.token, true, v.email);
     },
   });
   const role = $("#form [name=role]"), set = $("#form fieldset"), sync = () => { if (set) set.hidden = role.value !== "client"; };
   role.addEventListener("change", sync); sync();
+  const on = $("#form [name=active]"), heir = $("#form [name=hand_to]")?.closest("label"), leave = () => { heir.hidden = on.checked; };
+  if (heir) { on.addEventListener("change", leave); leave(); }
   if (u?.active) {
     const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = u.joined ? "New password link" : "New invitation link";
-    b.addEventListener("click", async () => { try { const r = await api("POST", `/users/${id}/link`, {}); $("#form").close(); showLink(u.name, r.token, !u.joined); } catch (e) { toast(e.message, true); } });
+    b.addEventListener("click", async () => { try { const r = await api("POST", `/users/${id}/link`, {}); $("#form").close(); showLink(u.name, r.token, !u.joined, u.email); } catch (e) { toast(e.message, true); } });
     $("#form footer").prepend(b);
   }
 }
 export async function passwordForm() {
   const { stretch } = await import("./auth.js");
-  openForm({ title: "Email and password", button: "Save changes", done: "Saved. Other devices are signed out.", values: { email: S.me.email },
-    fields: [["email", "Email you sign in with", "email", { required: true, auto: "username" }], ["current", "Current password", "password", { required: true, auto: "current-password" }], ["next", "New password", "password", { auto: "new-password", hint: "At least 10 characters. Leave it empty to keep the one you have." }]],
+  openForm({ title: "Sign-in and password", button: "Save changes", done: "Saved. Other devices are signed out.", values: { email: showLogin(S.me.email) },
+    fields: [["email", "Email or phone number you sign in with", "text", { required: true, max: 200, auto: "username" }], ["current", "Current password", "password", { required: true, auto: "current-password" }], ["next", "New password", "password", { auto: "new-password", hint: "At least 10 characters. Leave it empty to keep the one you have." }]],
     save: async v => {
-      const email = v.email.trim().toLowerCase();
+      const email = loginName(v.email); if (!email) throw new Error("Enter an email address, or a phone number like 077 123 4567.");
       if (v.next && v.next.length < 10) throw new Error("Use at least 10 characters for the new password.");
-      if (!v.next && email === S.me.email) throw new Error("Change the email or write a new password first.");
+      if (!v.next && email === S.me.email) throw new Error("Change how you sign in, or write a new password first.");
       await api("POST", "/password", { email, current: await stretch(S.me.email, v.current), key: await stretch(email, v.next || v.current) });
       await loadMe(); await refresh();
     } });
@@ -114,7 +120,7 @@ async function drawComments(kind, item) {
   if ($("#panel").dataset.id !== item.id) return;
   const keep = $("textarea", box)?.value || "";
   fill(box, html`<h3>Comments</h3>${list.map(c => html`<div class="comment"><p><b>${nameOf(c.user_id)}</b> <time>${stamp(c.created_at)}</time>${!isClient() && c.client_visible ? html` <span class="tag shared">Client can see</span>` : ""}
-    ${(c.user_id === S.me.id || can("manager")) && html`<button class="quiet" data-del-comment="${c.id}">Delete</button>`}</p><p class="text">${c.body}</p></div>`)}
+    ${(c.user_id === S.me.id || can("manager")) && html`<button class="quiet" data-del-comment="${c.id}">Delete</button>`}</p><p class="text">${linked(c.body)}</p></div>`)}
     <form class="say"><label class="field"><span class="sr">Write a comment</span><textarea name="body" rows="2" maxlength="4000" placeholder="Write a comment"></textarea></label>
     <div>${!isClient() && item.client_visible ? html`<label class="check"><input type="checkbox" name="client_visible"><span>Show this to the client</span></label>` : html`<span></span>`}<button class="btn">Add comment</button></div></form>`);
   $("textarea", box).value = keep;
@@ -137,9 +143,9 @@ function drawDecision(id) {
   if (!d) { toast("That decision was deleted or is no longer shared.", true); return false; }
   box.dataset.id = id;
   fill(box, html`<div class="inner"><header><p class="soft">${d.decided_at ? "Decided" : "Open decision"}</p>${can("member") && html`<button class="btn small" data-edit="decisions:${id}">Edit</button>`}<button class="x" data-close-panel aria-label="Close">×</button></header>
-    <h2>${d.name}</h2>${d.context && html`<p class="text">${d.context}</p>`}
+    <h2>${d.name}</h2>${d.context && html`<p class="text">${linked(d.context)}</p>`}
     <p class="soft">${[d.owner_id && `Followed up by ${nameOf(d.owner_id)}`, d.due_date && !d.decided_at && `Needed by ${dShort(d.due_date)}`, !isClient() && !S.own && (d.client_visible ? "The client can see and answer this" : "The client cannot see this")].filter(Boolean).join(". ")}</p>
-    ${d.decided_at ? html`<div class="answer"><p class="text"><b>${d.outcome}</b></p><p class="soft">${nameOf(d.decided_by)}, ${stamp(d.decided_at)}</p>${can("member") && html`<button class="btn small" data-reopen>Reopen</button>`}</div>`
+    ${d.decided_at ? html`<div class="answer"><p class="text"><b>${linked(d.outcome)}</b></p><p class="soft">${nameOf(d.decided_by)}, ${stamp(d.decided_at)}</p>${can("member") && html`<button class="btn small" data-reopen>Reopen</button>`}</div>`
       : html`<form class="decide"><label class="field"><span>The answer</span><textarea name="outcome" rows="3" maxlength="4000">${d.outcome}</textarea></label><button class="btn main">Record decision</button></form>`}
     <div class="comments"></div></div>`);
   const act = async (body, msg) => { try { await api("POST", `/decisions/${id}/answer`, body); await refresh(); drawDecision(id); toast(msg); } catch (e) { toast(e.message, true); } };
@@ -150,12 +156,15 @@ function drawDecision(id) {
 }
 
 /* ================= tasks ================= */
-export function newTask(status = "todo") {
+export function newTask(status = "todo", person = "") {
+  // My work covers every project, so there the form asks which one, and leaves out the stage that depends on it
+  const live = S.projects.filter(p => !p.archived), all = S.view === "mine" && live.length > 0, team = S.users.filter(u => u.active && u.role !== "client");
   openForm({
-    title: "Add a task", button: "Add task", values: { status, assignee_id: "" },
-    fields: [["title", "What needs doing", "text", { required: true, max: 200 }], ["status", "Status", "select", { options: STATUS, half: true }], ["priority", "Priority", "select", { options: PRIORITY, value: "normal", half: true }], ["assignee_id", "Person", "select", { options: who("Nobody yet"), half: true }], ["milestone_id", "Stage", "select", { options: [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], half: true }],
+    title: "Add a task", button: "Add task", values: { status, assignee_id: person, project: live.some(p => p.id === S.pid) ? S.pid : live[0]?.id },
+    fields: [["title", "What needs doing", "text", { required: true, max: 200 }], ...(all && live.length > 1 ? [["project", "Project", "select", { options: live.map(p => [p.id, p.name]) }]] : []),
+      ["status", "Status", "select", { options: STATUS, half: true }], ["priority", "Priority", "select", { options: PRIORITY, value: "normal", half: true }], ["assignee_id", "Person", "select", { options: all ? [["", "Nobody yet"], ...team.map(u => [u.id, u.name])] : who("Nobody yet"), half: !all }], ...(all ? [] : [["milestone_id", "Stage", "select", { options: [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], half: true }]]),
       ["start_date", "Starts", "date", { half: true }], ["due_date", "Due", "date", { half: true }], ["repeat", "Repeats", "select", { options: REPEAT, hint: "When it is marked done, the next one is added by itself." }], ["description", "Details", "area"], ["client_visible", "Show to the client", "check", { hint: shareHint }]],
-    save: async v => { const r = await api("POST", `/projects/${S.pid}/tasks`, v); await refresh(); toast(`Task ${r.number} added`); },
+    save: async ({ project, ...v }) => { const r = await api("POST", `/projects/${project || S.pid}/tasks`, v); await refresh(); toast(`Task ${r.number} added${all && v.assignee_id && v.assignee_id !== S.me.id ? " for " + nameOf(v.assignee_id) : ""}`); },
   });
 }
 
@@ -170,9 +179,9 @@ export function openTask(number) {
     <div class="fields">${select("status", "Status", STATUS, t.status)}${select("priority", "Priority", PRIORITY, t.priority)}${select("assignee_id", "Person", who("Nobody yet", t.assignee_id), t.assignee_id)}${select("milestone_id", "Stage", [["", "No stage"], ...S.d.milestones.map(m => [m.id, m.name])], t.milestone_id)}
     ${input("start_date", "Starts", "date", t.start_date)}${input("due_date", "Due", "date", t.due_date)}${input("estimate_minutes", "Estimate", "text", t.estimate_minutes ? hours(t.estimate_minutes) : "", "2h 30m")}${select("repeat", "Repeats", REPEAT, t.repeat)}
     ${!S.own && html`<label class="check half"><input type="checkbox" name="client_visible" ${t.client_visible ? html`checked` : ""}><span>Show to the client<small>${shareHint}</small></span></label>`}</div>
-    <label class="field"><span>Details</span><textarea name="description" rows="4" maxlength="8000">${t.description}</textarea></label></form>`
-    : html`<h2>${t.title}</h2><p class="soft">${word(STATUS, t.status)}${t.due_date && `. Due ${dShort(t.due_date)}`}${t.assignee_id && `. ${nameOf(t.assignee_id)}`}</p>${t.description && html`<p class="text">${t.description}</p>`}`}
-  <div class="steps"></div>${edit && html`<div class="blocks"></div><div class="times"></div>`}<div class="comments"></div>
+    <label class="field"><span>Details</span><textarea name="description" rows="4" maxlength="8000">${t.description}</textarea></label><p class="weblinks"></p></form>`
+    : html`<h2>${t.title}</h2><p class="soft">${word(STATUS, t.status)}${t.due_date && `. Due ${dShort(t.due_date)}`}${t.assignee_id && `. ${nameOf(t.assignee_id)}`}</p>${t.description && html`<p class="text">${linked(t.description)}</p>`}`}
+  <div class="steps"></div>${edit && html`<div class="photos"></div><div class="blocks"></div><div class="times"></div>`}<div class="comments"></div>
   ${can("manager") && html`<footer><button class="btn danger" data-del-task>Delete task</button></footer>`}</div>`);
 
   const form = $(".taskform", box), saved = $(".saved", box), current = () => task(t.id);
@@ -181,18 +190,27 @@ export function openTask(number) {
     form.title.addEventListener("input", grow); form.title.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); form.title.blur(); } });
     form.addEventListener("submit", e => e.preventDefault());
     setTimeout(grow);
+    // a text box cannot hold links that open, so the addresses written in the details are listed under it
+    const drawLinks = () => { const l = linked(current()?.description).filter((_, i) => i % 2); fill($(".weblinks", box), l.length > 0 && html`<span class="soft">Open:</span> ${l.map(a => html`${a} `)}`); };
+    drawLinks();
     // each field saves by itself, so two people editing different fields never undo each other
-    form.addEventListener("change", async e => {
-      const el = e.target, name = el.name, old = current(); let v = el.type === "checkbox" ? el.checked : el.value;
+    const put = async el => {
+      const name = el.name, old = current(); if (!old) return; let v = el.type === "checkbox" ? el.checked : el.value;
       const back = () => { if (el.type === "checkbox") el.checked = !!old[name]; else el.value = name === "estimate_minutes" ? (old[name] ? hours(old[name]) : "") : old[name] ?? ""; };
       try {
         if (name === "estimate_minutes") { v = readHours(v); el.value = v ? hours(v) : ""; }
         saved.textContent = "Saving…";
-        const r = await api("PATCH", "/tasks/" + t.id, { [name]: v }); await refresh(); saved.textContent = "Saved";
+        const r = await api("PATCH", "/tasks/" + t.id, { [name]: v }); await refresh(); saved.textContent = "Saved"; if (name === "description" && $("#panel").dataset.id === t.id) drawLinks();
         if (r.next) { form.repeat.value = ""; toast(`Done. The next one is due ${due(r.next.due_date)}.`); }
         if (name === "client_visible" && $("#panel").dataset.id === t.id) drawComments("tasks", current());
       } catch (x) { saved.textContent = ""; back(); if (name === "title") grow(); toast(x.message, true); }
-    });
+    };
+    // one after another, so a due date is in place before the "Repeats" that needs it
+    let line = Promise.resolve(); const save = el => { line = line.then(() => put(el)); };
+    // typing 2026 passes through the years 0002, 0020 and 0202, so a date is saved when the typing stops
+    let wait = 0; const now = el => { clearTimeout(wait); wait = 0; save(el); };
+    form.addEventListener("change", ({ target }) => { if (target.type !== "date") return save(target); clearTimeout(wait); wait = setTimeout(now, 900, target); });
+    form.addEventListener("focusout", ({ target }) => { if (wait && target.type === "date") now(target); });
   }
   const again = async (work, draw) => { try { await work(); await refresh(); if (box.dataset.id === t.id && current()) draw(); } catch (e) { toast(e.message, true); } };
 
@@ -217,11 +235,11 @@ export function openTask(number) {
   const drawTimes = () => {
     const list = S.d.time_entries.filter(e => e.task_id === t.id), total = list.reduce((n, e) => n + e.minutes, 0), el = $(".times", box), est = current().estimate_minutes;
     fill(el, html`<h3>Time ${total > 0 && html`<span class="soft">${hours(total)}${est ? ` of ${hours(est)}` : ""}</span>`}</h3><ul>${list.map(e => html`<li><span><b>${hours(e.minutes)}</b> ${nameOf(e.user_id)}, ${dShort(e.date)}${e.note && html`. ${e.note}`}</span>${(e.user_id === S.me.id || can("manager")) && html`<button class="quiet" data-untime="${e.id}">Remove</button>`}</li>`)}</ul>
-      <form class="inline"><input name="minutes" class="short" placeholder="1h 30m" aria-label="Time spent" maxlength="12"><input type="date" name="date" value="${today()}" aria-label="Day"><input name="note" maxlength="300" placeholder="What you did" aria-label="Note"><button class="btn small">Log time</button></form>`);
+      <form class="inline"><input name="minutes" class="short" placeholder="1h 30m" aria-label="Time spent" maxlength="12"><input type="date" name="date" value="${today()}" max="${today()}" aria-label="Day"><input name="note" maxlength="300" placeholder="What you did" aria-label="Note"><button class="btn small">Log time</button></form>`);
     const f = $("form", el); f.addEventListener("submit", e => { e.preventDefault(); again(() => { const minutes = readHours(f.minutes.value); if (!minutes) throw new Error("Write how long it took, like 1h 30m."); return api("POST", `/tasks/${t.id}/time`, { minutes, date: f.date.value, note: f.note.value }); }, drawTimes); });
     el.querySelectorAll("[data-untime]").forEach(b => b.addEventListener("click", () => again(() => api("DELETE", "/time/" + b.dataset.untime), drawTimes)));
   };
-  drawSteps(); if (edit) { drawBlocks(); drawTimes(); }
+  drawSteps(); if (edit) { drawPhotos(t); drawBlocks(); drawTimes(); }
   drawComments("tasks", t);
   $("[data-del-task]", box)?.addEventListener("click", async e => {
     const b = e.target; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Delete this task and its comments and time"; return; }

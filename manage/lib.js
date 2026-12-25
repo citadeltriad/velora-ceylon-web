@@ -3,17 +3,24 @@ class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const show = v => v == null || v === false || v === true ? "" : v instanceof Safe ? v.s : Array.isArray(v) ? v.map(show).join("") : String(v).replace(/[&<>"']/g, c => MAP[c]);
 export const html = (parts, ...values) => new Safe(parts.reduce((out, s, i) => out + s + (i < values.length ? show(values[i]) : ""), ""));
+/** Text with the web addresses in it turned into links. */
+export const linked = s => String(s ?? "").split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/i).map((x, i) => (i % 2 ? html`<a href="${x}" target="_blank" rel="noopener noreferrer">${x}</a>` : x));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const fill = (el, content) => { if (el) el.innerHTML = show(content); };
 
 /* ---- talking to the server ---- */
 export class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
+/** The number of the last change this page has loaded. The server counts every change (see poll in app.js). */
+export const live = { rev: 0 };
 export async function api(method, path, body) {
   let res;
   try {
     res = await fetch("api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-  } catch { throw new ApiError("No connection. Check your internet and try again.", 0); }
+  } catch { live.rev = 0; throw new ApiError("No connection. Check your internet and try again.", 0); }
   const data = await res.json().catch(() => null);
+  if (!res.ok || !data) live.rev = 0; // the page may be out of date, so the next check loads everything
+  const rev = Number(res.headers.get("X-Office-Rev"));
+  if (rev && rev === live.rev + 1) live.rev = rev; // only our own change happened, and the caller loads that itself
   if (!res.ok || !data) throw new ApiError(data?.error || "The server did not answer properly. Try again in a minute.", res.status);
   return data;
 }
@@ -40,7 +47,7 @@ export function due(s) {
 /* ---- money in cents, time in minutes ---- */
 export const lkr = c => { const v = c / 100; return (v < 0 ? "−" : "") + "LKR " + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
 export function readMoney(s) {
-  const t = String(s).replace(/lkr|rs\.?|[,\s]/gi, "");
+  const t = String(s).replace(/lkr|rs\.?|[,\s]/gi, "").replace(/\/[=-]$/, ""); // 45,000/= and 45,000/- are common here
   if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new ApiError("Write the amount in rupees, like 45,000.", 400);
   return Math.round(Number(t) * 100);
 }
@@ -60,7 +67,7 @@ let timer;
 const el = $("#toast"); // kept here because redrawing a dialog can take the element off the page
 export function toast(message, bad, undo) {
   // a dialog sits above the page, so the message has to move into it to be seen
-  ($("dialog#form[open]") || $("dialog#panel[open]") || document.body).append(el);
+  ($("dialog#photo[open]") || $("dialog#form[open]") || $("dialog#panel[open]") || document.body).append(el);
   el.textContent = message; el.className = "show" + (bad ? " bad" : "") + (undo ? " can" : "");
   if (undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.addEventListener("click", () => { el.className = ""; undo(); }); el.append(b); }
   clearTimeout(timer); timer = setTimeout(() => { el.className = ""; }, bad || undo ? 7000 : 3000);
